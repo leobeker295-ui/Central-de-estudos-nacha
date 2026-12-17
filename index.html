@@ -407,6 +407,42 @@ tr:last-child td{border-bottom:0}
 .banner b{color:var(--pink-ink)}
 .banner svg{width:18px;height:18px;flex:none;color:var(--pink-ink)}
 .banner .row{margin-left:auto}
+/* concursos */
+.conc-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;margin:2px 0 10px;border-radius:12px;background:color-mix(in srgb,var(--side-ink) 7%,transparent);color:var(--side-ink)}
+.conc-btn:hover{background:var(--pink-soft);color:var(--pink-ink)}
+.conc-btn>svg{width:18px;height:18px;flex:none;color:var(--pink)}
+.conc-btn.arq>svg{color:var(--warn)}
+.conc-t{min-width:0;flex:1;display:flex;flex-direction:column;line-height:1.25}
+.conc-t small{font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--side-mute)}
+.conc-t b{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conc-btn .conc-chev{width:15px;height:15px;color:var(--side-mute)}
+.sheet .conc-btn{grid-column:1/-1;color:var(--ink);background:var(--bg-2,var(--pink-soft))}
+.sheet .conc-t small,.sheet .conc-btn .conc-chev{color:var(--ink-3)}
+.arq-banner{background:var(--warn-soft)}
+.arq-banner>svg,.arq-banner b{color:var(--warn)}
+.arq-banner.on{background:var(--pink-soft)}.arq-banner.on>svg,.arq-banner.on b{color:var(--pink-ink)}
+.conc-li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--white);flex-wrap:wrap}
+.conc-li.on{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+.conc-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--pink-soft);color:var(--pink)}
+.conc-ic svg{width:19px;height:19px}
+.arq .conc-ic,.rs-h .conc-ic.arq{background:var(--warn-soft);color:var(--warn)}
+.conc-txt{flex:1;min-width:160px;display:flex;flex-direction:column}
+.conc-txt small{color:var(--ink-3);font-size:.78rem}
+.conc-acts{margin-left:auto;gap:8px;align-items:center}
+.conc-sec{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.conc-sec h3,.rs-h h3{font-size:1rem}
+.rs-h{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rs-k{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:2px;background:var(--white)}
+.rs-k span svg{width:17px;height:17px;color:var(--pink)}
+.rs-k label{font-size:.74rem;color:var(--ink-3);font-weight:600}
+.rs-k b{font-size:1.35rem}
+.rs-k small{font-size:.74rem;color:var(--ink-3)}
+.rs-t{font-size:.9rem;margin:18px 0 8px}
+/* concurso arquivado (só leitura): some com os botões de criar e registrar */
+body.arquivado [data-act="new-content"],body.arquivado [data-act="new-week"],body.arquivado [data-act="new-reminder"],body.arquivado [data-act="new-error"],body.arquivado [data-act="new-review"],body.arquivado [data-act="sug-review"],body.arquivado [data-act="done-review"],body.arquivado [data-act="new-session"],body.arquivado [data-act="timer-new"],body.arquivado [data-act="timer-switch"],body.arquivado [data-act="save-closing"],body.arquivado [data-act="finish-week"],body.arquivado [data-act="import"],body.arquivado [data-act="import-plan"],body.arquivado [data-act="seed"],body.arquivado [data-act="sim-start"],body.arquivado [data-act="sim-fix"]{display:none!important}
+.ro-note{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:.82rem;color:var(--warn);font-weight:600}
+.ro-note svg{width:16px;height:16px}
 
 .list{display:flex;flex-direction:column;gap:10px}
 .li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--white)}
@@ -747,6 +783,7 @@ details[open] > summary .chev-d{transform:rotate(-135deg);margin-bottom:-2px}
       <div class="brand-mark"><svg viewBox="68 52 380 380" aria-hidden="true"><circle cx="256" cy="236" r="168" fill="#FDB827"/><polygon points="213,198 315,283 362,374 118,374" fill="#FFFFFF" opacity="0.4"/><rect class="lg-w" x="330" y="392" width="96" height="22" rx="11"/><line class="lg-n" x1="378" y1="394" x2="408" y2="262" stroke-width="14" stroke-linecap="round"/><line class="lg-n" x1="408" y1="262" x2="318" y2="176" stroke-width="14" stroke-linecap="round"/><circle class="lg-w" cx="408" cy="262" r="17"/><g transform="translate(318 176) rotate(40)"><circle cx="0" cy="84" r="22" fill="#FFF6D6"/><rect class="lg-n" x="-13" y="-16" width="26" height="26" rx="5"/><polygon class="lg-n" points="-17,6 17,6 66,84 -66,84"/></g><path class="lg-w" d="M256 372 Q196 352 124 362 L102 414 Q186 406 256 426 Z"/><path class="lg-w" d="M256 372 Q316 352 388 362 L410 414 Q326 406 256 426 Z"/><line class="lg-n" x1="256" y1="374" x2="256" y2="424" stroke-width="5"/></svg></div>
       <div><b>Central de Estudos</b></div>
     </div>
+    <div id="concSlot"></div>
     <nav class="nav" id="nav"></nav>
     <div class="side-foot" id="sideFoot"></div>
   </aside>
@@ -848,6 +885,11 @@ const ICONS = {
   note: '<path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/><path d="M8 9h8M8 13h4"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  box: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+  chev: '<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/>',
 };
 const ic = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
 
@@ -876,8 +918,37 @@ const tipoChip = r => `<span class="chip ${rTipo(r) === "erros" ? "bad" : "pink"
 
 /* ================= armazenamento ================= */
 const S = { docs: new Map(), mode: "loading", db: null, col: null, assets: null, downloads: null, ready: false };
-const all = k => [...S.docs.values()].filter(d => d.kind === k);
+const all = k => { const c = COMPARTILHADO.has(k) ? null : concAtual(); return [...S.docs.values()].filter(d => d.kind === k && (!c || concDe(d) === c)); };
 const get = id => S.docs.get(id);
+
+/* ================= concursos ================= */
+/* Cada concurso tem cronograma, semanas, erros, revisões, simulados, horas, fechamentos e lembretes próprios.
+   Biblioteca, mapas mentais e configurações (perfil, aparência, metas, funis) valem para todos.
+   Registros sem o campo "concurso" pertencem ao primeiro concurso: é tudo o que existia antes desta função. */
+const PRINCIPAL = "concurso-1";
+const COMPARTILHADO = new Set(["concurso", "settings", "material", "mindmap"]);
+const concDe = d => d.concurso || PRINCIPAL;
+const CONC_KEY = "central-estudos-concurso";
+let CONC = null, CONC_FORCA = null, editaArquivado = null; // editaArquivado: concurso arquivado com edição liberada nesta visita
+try { CONC = localStorage.getItem(CONC_KEY); } catch (e) { }
+function concursos() {
+  const l = [...S.docs.values()].filter(d => d.kind === "concurso");
+  if (!l.some(c => c.id === PRINCIPAL)) l.push({ id: PRINCIPAL, kind: "concurso", nome: "Prefeitura de Curitiba · FAFIPA", criadoEm: "" });
+  // em andamento primeiro (mais novo no topo); depois os arquivados, do mais recente ao mais antigo
+  return l.sort((a, b) => (!!a.arquivadoEm - !!b.arquivadoEm) || (b.arquivadoEm || "").localeCompare(a.arquivadoEm || "") || (b.criadoEm || "").localeCompare(a.criadoEm || ""));
+}
+function concAtual() {
+  if (CONC_FORCA) return CONC_FORCA;
+  const l = concursos();
+  if (CONC && l.some(c => c.id === CONC)) return CONC;
+  return (l.find(c => !c.arquivadoEm) || l[0]).id;
+}
+const concurso = (id = concAtual()) => concursos().find(c => c.id === id);
+const comConcurso = (id, fn) => { const ant = CONC_FORCA; CONC_FORCA = id; try { return fn(); } finally { CONC_FORCA = ant; } };
+const arqTravado = c => !!(c && c.arquivadoEm && editaArquivado !== c.id);
+const travado = () => arqTravado(concurso());
+const docTravado = d => !!d && !COMPARTILHADO.has(d.kind) && arqTravado(concurso(concDe(d)));
+const avisoArquivado = () => toast("Este concurso está arquivado (só leitura). Use “Liberar edição” no aviso do topo para alterar.");
 const settings = () => Object.assign({ metaDiaria: 480, metaFds: 0, almocoMin: 60, almocoPadrao: true, intervalos: "1, 7, 15, 30" }, get("settings") || {});
 let LS_KEY = "central-estudos-local-v1";
 
@@ -886,6 +957,11 @@ function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify([...S.docs
 
 async function put(doc) {
   doc = JSON.parse(JSON.stringify(doc));
+  if (!COMPARTILHADO.has(doc.kind)) {
+    const cur = get(doc.id), c = cur ? concDe(cur) : (doc.concurso || concAtual());
+    if (c === PRINCIPAL) delete doc.concurso; else doc.concurso = c;
+    if (docTravado(doc)) { avisoArquivado(); throw new Error("arquivado"); }
+  }
   doc.atualizadoEm = new Date().toISOString();
   S.docs.set(doc.id, doc);
   if (S.mode === "db") {
@@ -894,6 +970,7 @@ async function put(doc) {
   } else lsSave();
 }
 async function del(id) {
+  if (docTravado(get(id))) { avisoArquivado(); throw new Error("arquivado"); }
   S.docs.delete(id);
   if (S.mode === "db") { try { await S.col.doc(id).delete(); } catch (e) { toast("Não consegui excluir. Tente de novo."); } }
   else lsSave();
@@ -1101,10 +1178,10 @@ function reinforce() {
 
 /* ================= UI helpers ================= */
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); }
-function confirmBox(title, text, okLabel = "Excluir") {
+function confirmBox(title, text, okLabel = "Excluir", okCls = "danger") {
   return new Promise(res => {
     const m = $("#modal");
-    m.innerHTML = `<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-a="no">Cancelar</button><button class="btn danger" data-a="ok">${esc(okLabel)}</button></div>`;
+    m.innerHTML = `<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-a="no">Cancelar</button><button class="btn ${okCls}" data-a="ok">${esc(okLabel)}</button></div>`;
     m.classList.add("on"); $("#mscrim").classList.add("on");
     const done = v => { m.classList.remove("on"); $("#mscrim").classList.remove("on"); res(v); };
     m.querySelector('[data-a="no"]').onclick = () => done(false);
@@ -1113,10 +1190,19 @@ function confirmBox(title, text, okLabel = "Excluir") {
     m.querySelector('[data-a="ok"]').focus();
   });
 }
-let drawerOnClose = null;
+let drawerOnClose = null, roProxima = false;
 function openDrawer(title, body, foot, onClose) {
+  const ro = roProxima; roProxima = false;
   $("#dTitle").textContent = title; $("#dBody").innerHTML = body; $("#dFoot").innerHTML = foot || "";
   $("#dBody").querySelectorAll("select.pick-src").forEach(pickify);
+  $("#drawer").classList.toggle("ro", ro);
+  if (ro) { // concurso arquivado: os campos ficam só para leitura; os botões originais continuam escondidos na página para o formulário montar sem erro
+    $("#dBody").querySelectorAll("input,textarea").forEach(el => { if (["checkbox", "radio", "file", "range", "color"].includes(el.type)) el.disabled = true; else el.readOnly = true; });
+    $("#dBody").querySelectorAll("select").forEach(el => el.disabled = true);
+    $("#dBody").querySelectorAll("button:not([data-act=open-map]):not([data-act=dl-mat])").forEach(el => el.disabled = true);
+    $("#dFoot").innerHTML = `<span class="ro-note">${ic("lock")}Concurso arquivado · só leitura</span><button class="btn ghost" type="button" id="roClose">Fechar</button><div hidden>${foot || ""}</div>`;
+    $("#roClose").onclick = closeDrawer;
+  }
   $("#drawer").classList.add("on"); $("#scrim").classList.add("on"); $("#dBody").scrollTop = 0;
   drawerOnClose = onClose || null;
 }
@@ -1332,9 +1418,11 @@ function render() {
   if (animLock) return;
   aplicaAparencia(); montaFunis();
   $("#nav").innerHTML = navGroups();
+  $("#concSlot").innerHTML = S.ready ? concBtn() : "";
+  document.body.classList.toggle("arquivado", S.ready && travado());
   const bn = [["visao", "Início", "home"], ["semanas", "Semanas", "weeks"], ["erros", "Erros", "err"], ["revisoes", "Revisões", "rev"]];
   $("#bnav").innerHTML = navHTML(bn) + `<button id="moreBtn" ${bn.some(b => b[0] === route) ? "" : 'aria-current="page"'}>${ic("more")}<span>Mais</span></button>`;
-  $("#moreBtn").onclick = () => { $("#sheetNav").innerHTML = userBlock() + navGroups(); $("#sheet").classList.add("on"); $("#scrim").classList.add("on"); fillThumbs(); };
+  $("#moreBtn").onclick = () => { $("#sheetNav").innerHTML = userBlock() + concBtn() + navGroups(); $("#sheet").classList.add("on"); $("#scrim").classList.add("on"); fillThumbs(); };
   const o = overall(); const cw = currentWeek();
   $("#ovBar").style.width = o.pct + "%";
   $("#ovTxt").textContent = `${Math.round(o.pct)}% do plano · ${o.done}/${o.total}`;
@@ -1350,7 +1438,7 @@ function render() {
   if (!S.ready) { $("#view").innerHTML = `<div class="card">${empty("spark", "Abrindo sua central", "Buscando seus registros…")}</div>`; return; }
   const pend = localPending().length;
   const v = { visao: vVisao, crono: vCrono, semanas: vSemanas, erros: vErros, simulados: vSimulados, revisoes: vRevisoes, desempenho: vDesempenho, horas: vHoras, biblioteca: vBiblioteca, mapas: vMapas, fechamentos: vFechamentos, lembretes: vLembretes, conta: vConta }[route];
-  $("#view").innerHTML = (S.mode === "local" ? localBanner() : "") + (pend ? sendBanner(pend) : "") + (!settings().planoImportado && !pend ? planBanner() : "") + (hasExample() ? exampleBanner() : "") + (route === "visao" ? appBanner() : "") + v();
+  $("#view").innerHTML = arqBanner() + (S.mode === "local" ? localBanner() : "") + (pend ? sendBanner(pend) : "") + (!settings().planoImportado && !pend && concAtual() === PRINCIPAL ? planBanner() : "") + (hasExample() ? exampleBanner() : "") + (route === "visao" ? appBanner() : "") + v();
   const eb = $("#view .page-h .eyebrow") || $("#view .hero .eyebrow");
   if (eb && HELP[route]) eb.outerHTML = `<div class="eyebrow-row">${eb.outerHTML}${helpHTML(route)}</div>`;
   bindView(); fillThumbs();
@@ -1367,6 +1455,96 @@ const exampleBanner = () => `<div class="banner">${ic("spark", "")}<span><b>Dado
 const localBanner = () => `<div class="banner" style="background:var(--warn-soft)"><span><b style="color:var(--warn)">Modo local.</b> Não consegui conectar à nuvem, então os registros ficam só neste navegador. Recarregue a página quando a internet voltar: a central vai oferecer o envio destes registros para a nuvem.</span></div>`;
 const sendBanner = n => `<div class="banner" style="background:var(--white);box-shadow:var(--shadow)">${ic("upload")}<span><b>${n} registro${n === 1 ? " salvo" : "s salvos"} só neste navegador.</b> Envie para a nuvem para não perder e para ver em qualquer computador ou celular.</span><div class="row"><button class="btn sm ghost" data-act="local-skip">Ignorar</button><button class="btn sm primary" data-act="local-send">Enviar para a nuvem</button></div></div>`;
 
+/* ---------- Concursos: seletor, aviso, lista, novo, arquivar e resumo ---------- */
+const concSituacao = c => c.arquivadoEm ? `Arquivado em ${fmtDY(c.arquivadoEm)}` : "Em andamento";
+const concBtn = () => { const c = concurso(); return `<button class="conc-btn${c.arquivadoEm ? " arq" : ""}" data-act="concursos" title="Trocar de concurso">${ic(c.arquivadoEm ? "box" : "trophy")}<span class="conc-t"><small>${c.arquivadoEm ? "Arquivado" : "Concurso"}</small><b>${esc(c.nome)}</b></span>${ic("chev", "conc-chev")}</button>`; };
+function arqBanner() {
+  const c = concurso(); if (!c || !c.arquivadoEm) return "";
+  if (!travado()) return `<div class="banner arq-banner on">${ic("unlock")}<span><b>Edição liberada.</b> Você está alterando “${esc(c.nome)}”, que continua arquivado.</span><div class="row"><button class="btn sm primary" data-act="conc-travar">${ic("lock")}Voltar para só leitura</button></div></div>`;
+  return `<div class="banner arq-banner">${ic("box")}<span><b>Concurso arquivado em ${fmtDY(c.arquivadoEm)}.</b> Você está consultando “${esc(c.nome)}” em modo só leitura.</span><div class="row"><button class="btn sm ghost" data-act="conc-resumo">${ic("trophy")}Resumo</button><button class="btn sm ghost" data-act="conc-editar">${ic("unlock")}Liberar edição</button><button class="btn sm primary" data-act="concursos">${ic("swap")}Trocar concurso</button></div></div>`;
+}
+function concNumeros(id) {
+  return comConcurso(id, () => {
+    const o = overall(), ws = weeks(), rs = reviews(), es = errors();
+    const disc = disciplinas().map(d => { const cs = contents().filter(c => c.disciplina === d); const qr = cs.reduce((a, c) => a + (+c.qResolvidas || 0), 0), qc = cs.reduce((a, c) => a + (+c.qCorretas || 0), 0); return { l: d, p: pct1(qc, qr) || 0, v: fmtPct(pct1(qc, qr)), qr }; }).filter(r => r.qr > 0).sort((a, b) => b.p - a.p);
+    const horas = hoursByDisc().filter(x => x.done).sort((a, b) => b.done - a.done);
+    return { o, semanas: ws.length, de: ws.length ? ws[0].inicio : "", ate: ws.length ? ws[ws.length - 1].fim : "", erros: es.length, corrigidos: es.filter(e => e.status === "corrigido").length, revisoes: rs.length, revFeitas: rs.filter(r => r.status === "concluida").length, simulados: simulados().length, fechamentos: all("closing").length, disc, horas };
+  });
+}
+function concursosView() {
+  const atual = concAtual();
+  const item = c => { const n = concNumeros(c.id), on = c.id === atual;
+    return `<div class="conc-li${on ? " on" : ""}${c.arquivadoEm ? " arq" : ""}"><span class="conc-ic">${ic(c.arquivadoEm ? "box" : "trophy")}</span>
+      <div class="conc-txt"><b>${esc(c.nome)}</b><small>${concSituacao(c)}${n.semanas ? ` · ${n.semanas} semana${n.semanas === 1 ? "" : "s"} · ${Math.round(n.o.pct)}% do plano` : " · sem registros ainda"}</small></div>
+      <div class="row conc-acts"><button class="btn sm ghost" data-act="conc-resumo" data-id="${c.id}">Resumo</button>${on ? `<span class="chip ok">Aberto</span>` : `<button class="btn sm primary" data-act="conc-abrir" data-id="${c.id}">Abrir</button>`}</div></div>`; };
+  const c = concurso();
+  openDrawer("Seus concursos", `<p class="muted small" style="margin-bottom:14px">Cada concurso tem cronograma, semanas, caderno de erros, revisões, simulados, horas, fechamentos e lembretes próprios. A <b>Biblioteca</b> e os <b>Mapas mentais</b> aparecem em todos.</p>
+    <div class="list">${concursos().map(item).join("")}</div>
+    <div class="conc-sec"><h3>Concurso aberto: ${esc(c.nome)}</h3>${c.arquivadoEm
+      ? `<p class="muted small">Arquivado em ${fmtDY(c.arquivadoEm)}. Se voltar a estudar para ele, desarquive.</p><div class="row"><button class="btn sm ghost" data-act="conc-dados" data-id="${c.id}">${ic("edit")}Editar nome e resultado</button><button class="btn sm ghost" data-act="conc-desarquivar">${ic("unlock")}Desarquivar</button></div>`
+      : `<p class="muted small">Terminou esta fase? Arquive para guardar tudo como está e consultar quando quiser.</p><div class="row"><button class="btn sm ghost" data-act="conc-dados" data-id="${c.id}">${ic("edit")}Editar nome</button><button class="btn sm ghost" data-act="conc-arquivar">${ic("box")}Arquivar este concurso</button></div>`}</div>`,
+    `<button class="btn ghost" id="ccF">Fechar</button><button class="btn primary" data-act="conc-novo">${ic("plus")}Novo concurso</button>`);
+  $("#ccF").onclick = closeDrawer;
+}
+function trocaConcurso(id) {
+  CONC = id; editaArquivado = null;
+  try { localStorage.setItem(CONC_KEY, id); } catch (e) { }
+  // os filtros e a semana escolhida eram do concurso anterior
+  selWeek = null; SIM = null; mf.sel = "";
+  Object.assign(cf, { disc: "", status: "", q: "" }); Object.assign(ef, { disc: "", status: "", q: "", de: "", ate: "" });
+  Object.assign(rf, { tipo: "", sit: "", disc: "", q: "" }); Object.assign(pf, { week: "", disc: "", q: "" }); Object.assign(lf, { disc: "", week: "", q: "" });
+  Object.assign(sf, { disc: "", conts: [] }); hWeek = "";
+  closeDrawer(); go("visao");
+}
+function concForm(modo, c = {}) { // modo: novo | arquivar | dados
+  const t = { novo: "Novo concurso", arquivar: "Arquivar concurso", dados: "Dados do concurso" }[modo];
+  const intro = {
+    novo: "O novo concurso começa vazio: crie as semanas ou importe a planilha do novo plano. A Biblioteca e os Mapas mentais continuam disponíveis.",
+    arquivar: "Nada é apagado. Cronograma, semanas, erros, revisões, simulados, horas e fechamentos ficam guardados como estão, em modo só leitura. Quando precisar alterar algo, é só liberar a edição.",
+    dados: "",
+  }[modo];
+  openDrawer(t, `${intro ? `<p class="muted small" style="margin-bottom:14px">${intro}</p>` : ""}<form class="form" id="ccForm" novalidate>
+      ${fld("Nome do concurso", `<input name="nome" id="cc-n" value="${esc(c.nome || "")}" maxlength="80" placeholder="Ex.: TJ-PR · Técnico Judiciário" required>`, "full")}
+      ${fld("Data da prova", `<input type="date" name="dataProva" value="${esc(c.dataProva || "")}">`, "", "Opcional")}
+      ${modo !== "novo" ? fld("Resultado", `<input name="resultado" value="${esc(c.resultado || "")}" maxlength="120" placeholder="Ex.: aprovado, 82 pontos, 15º lugar">`, "", "Opcional. Dá para preencher depois.") : ""}
+    </form>`, `<button class="btn ghost" id="ccC">Cancelar</button><button class="btn primary" id="ccS">${modo === "novo" ? "Criar e abrir" : modo === "arquivar" ? `${ic("box")}Arquivar` : "Salvar"}</button>`);
+  $("#ccC").onclick = closeDrawer;
+  $("#ccS").onclick = async () => {
+    const f = form($("#ccForm")), nome = (f.nome || "").trim();
+    if (!nome) { toast("Dê um nome ao concurso"); $("#cc-n").focus(); return; }
+    if (modo === "novo") {
+      const id = uid("concurso");
+      await put({ id, kind: "concurso", nome, dataProva: f.dataProva || "", criadoEm: new Date().toISOString() });
+      trocaConcurso(id); toast("Concurso criado. Comece pelo cronograma."); return;
+    }
+    const doc = Object.assign({}, c, { nome, dataProva: f.dataProva || "", resultado: (f.resultado || "").trim() });
+    if (modo === "arquivar") doc.arquivadoEm = TODAY();
+    await put(doc);
+    if (modo === "arquivar") { editaArquivado = null; toast("Concurso arquivado. Ele continua aqui para consulta."); concursosView(); render(); }
+    else { closeDrawer(); toast("Dados salvos"); render(); }
+  };
+}
+function concResumo(id = concAtual()) {
+  const c = concurso(id); if (!c) return;
+  const n = concNumeros(id), o = n.o;
+  const k = (i, l, v, sub) => `<div class="rs-k"><span>${ic(i)}</span><label>${l}</label><b class="num">${v}</b><small>${sub}</small></div>`;
+  openDrawer("Resumo do concurso", `<div class="rs-h"><span class="conc-ic${c.arquivadoEm ? " arq" : ""}">${ic(c.arquivadoEm ? "box" : "trophy")}</span><div><h3>${esc(c.nome)}</h3><p class="muted small">${concSituacao(c)}${n.de ? ` · estudos de ${fmtDY(n.de)} a ${fmtDY(n.ate)}` : ""}${c.dataProva ? ` · prova em ${fmtDY(c.dataProva)}` : ""}</p></div></div>
+    ${c.resultado ? `<div class="banner" style="margin:4px 0 14px">${ic("trophy")}<span><b>Resultado:</b> ${esc(c.resultado)}</span></div>` : ""}
+    <div class="rs-grid">
+      ${k("check", "Conclusão do plano", Math.round(o.pct) + "%", `${o.done} de ${o.total} conteúdos`)}
+      ${k("clock", "Horas líquidas", hm(o.min), o.meta ? `meta ${hm(o.meta)}` : `${n.semanas} semanas`)}
+      ${k("perf", "Acertos", fmtPct(o.acc), `${o.qc.toLocaleString("pt-BR")} de ${o.qr.toLocaleString("pt-BR")} questões`)}
+      ${k("err", "Caderno de erros", n.erros, `${n.corrigidos} corrigidos`)}
+      ${k("rev", "Revisões", n.revFeitas, `concluídas de ${n.revisoes}`)}
+      ${k("quiz", "Simulados", n.simulados, `${n.fechamentos} fechamento${n.fechamentos === 1 ? "" : "s"} semanais`)}
+    </div>
+    ${n.horas.length ? `<h3 class="rs-t">Horas por disciplina</h3><div>${hbars(n.horas.slice(0, 10).map(h => ({ l: h.d, p: h.done / n.horas[0].done * 100, v: hm(h.done) })))}</div>` : ""}
+    ${n.disc.length ? `<h3 class="rs-t">Acertos por disciplina</h3><div>${hbars(n.disc.slice(0, 10))}</div>` : ""}
+    ${!o.total && !n.erros ? `<p class="muted small" style="margin-top:12px">Ainda não há registros neste concurso.</p>` : ""}`,
+    `<button class="btn ghost" id="rsF">Fechar</button>${id !== concAtual() ? `<button class="btn primary" data-act="conc-abrir" data-id="${id}">Abrir este concurso</button>` : `<button class="btn ghost" data-act="conc-dados" data-id="${id}">${ic("edit")}${c.arquivadoEm ? "Editar resultado" : "Editar dados"}</button>`}`);
+  $("#rsF").onclick = closeDrawer;
+}
+
 /* ---------- Visão geral ---------- */
 function vVisao() {
   const ws = weeks();
@@ -1374,7 +1552,7 @@ function vVisao() {
     <div class="card">${empty("upload", "Seus registros estão neste navegador", "Clique em “Enviar para a nuvem” para trazer o seu plano e o seu progresso para cá. Não importe a planilha de novo: isso duplicaria as semanas.", `<button class="btn primary" data-act="local-send">${ic("upload")}Enviar para a nuvem</button>`)}</div>`;
   if (!ws.length) return `<div class="page-h"><div><span class="eyebrow">Visão geral</span><h1>Sua central está pronta</h1></div></div>
     <div class="card">${empty("cal", "Comece pelo seu cronograma", "Crie a primeira semana e cadastre os assuntos, ou importe a planilha de acompanhamento. Os indicadores aparecem aqui conforme você registra.",
-    `<div class="row" style="justify-content:center">${!settings().planoImportado ? `<button class="btn primary" data-act="import-plan">${ic("upload")}Importar minha planilha</button>` : ""}<button class="btn ghost" data-act="new-week">${ic("plus")}Criar primeira semana</button><button class="btn ghost" data-act="import">${ic("upload")}Importar planilha</button><button class="btn ghost" data-act="seed">${ic("spark")}Ver com dados de exemplo</button></div>`)}</div>`;
+    `<div class="row" style="justify-content:center">${!settings().planoImportado && concAtual() === PRINCIPAL ? `<button class="btn primary" data-act="import-plan">${ic("upload")}Importar minha planilha</button>` : ""}<button class="btn ghost" data-act="new-week">${ic("plus")}Criar primeira semana</button><button class="btn ghost" data-act="import">${ic("upload")}Importar planilha</button><button class="btn ghost" data-act="seed">${ic("spark")}Ver com dados de exemplo</button></div>`)}</div>`;
   const o = overall(); const t = TODAY();
   const revPend = reviews().filter(r => r.status !== "concluida").length;
   const lateRev = reviews().filter(r => r.status !== "concluida" && r.prevista && r.prevista < t).length;
@@ -3021,10 +3199,24 @@ function bindView() {
   on("#hDay", "change", e => { hDay = e.target.value || TODAY(); render(); });
   on("#hWeek", "change", e => { hWeek = e.target.value; render(); });
 }
+// num concurso arquivado (só leitura): ações que alteram registros ficam bloqueadas; formulários abrem só para consulta
+const ARQ_BLOQ = new Set(["toggle", "new-content", "new-week", "kmove", "new-reminder", "toggle-reminder", "new-error", "new-review", "sug-review", "done-review", "new-session", "timer-new", "timer-switch", "timer-pause", "timer-resume", "timer-stop", "save-closing", "finish-week", "import", "import-plan", "seed", "sim-start", "sim-fix"]);
+const ARQ_LEITURA = new Set(["open-content", "edit-week", "edit-error", "edit-review", "edit-session", "edit-reminder", "hours-config"]);
 document.addEventListener("click", async e => {
   const a = e.target.closest("[data-act]"); if (!a) return;
   const id = a.dataset.id, act = a.dataset.act;
+  if (travado() && ARQ_BLOQ.has(act)) { e.preventDefault(); avisoArquivado(); return; }
+  if (travado() && ARQ_LEITURA.has(act)) roProxima = true; // abre o formulário só para consulta
   switch (act) {
+    case "concursos": concursosView(); break;
+    case "conc-abrir": trocaConcurso(id); toast(concurso(id).arquivadoEm ? "Concurso arquivado aberto para consulta" : "Concurso aberto"); break;
+    case "conc-novo": concForm("novo"); break;
+    case "conc-arquivar": concForm("arquivar", concurso()); break;
+    case "conc-dados": concForm("dados", concurso(id)); break;
+    case "conc-resumo": concResumo(id || concAtual()); break;
+    case "conc-desarquivar": { const c = concurso(); if (await confirmBox("Desarquivar este concurso?", `“${c.nome}” volta a ficar em andamento e pode ser editado normalmente.`, "Desarquivar", "primary")) { const d = Object.assign({}, c); delete d.arquivadoEm; await put(d); toast("Concurso desarquivado"); closeDrawer(); render(); } break; }
+    case "conc-editar": if (await confirmBox("Liberar a edição?", "Você vai poder alterar os registros deste concurso arquivado até voltar para só leitura ou trocar de concurso. Ele continua arquivado.", "Liberar edição", "primary")) { editaArquivado = concAtual(); toast("Edição liberada"); render(); } break;
+    case "conc-travar": editaArquivado = null; toast("Concurso de volta ao modo só leitura"); render(); break;
     case "toggle": e.preventDefault(); toggleContent(a); break;
     case "open-content": contentForm(get(id)); break;
     case "new-content": contentForm({}, { week: a.dataset.week }); break;
