@@ -371,6 +371,10 @@ tr:last-child td{border-bottom:0}
 .toggle input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .toggle input:checked{background:var(--pink)}
 .toggle input:checked::after{transform:translateX(16px)}
+.fld.toggle{flex-direction:row}
+.fld.toggle input{width:38px;height:22px;min-height:0;padding:0;border:0}
+.fld.toggle input:focus{background:var(--line)}
+.fld.toggle input:checked,.fld.toggle input:checked:focus{background:var(--pink)}
 .filters{display:flex;gap:8px;flex-wrap:wrap}
 .filters select,.filters input{min-height:38px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--white);font-size:.88rem;max-width:100%}
 
@@ -440,7 +444,7 @@ tr:last-child td{border-bottom:0}
 .rs-k small{font-size:.74rem;color:var(--ink-3)}
 .rs-t{font-size:.9rem;margin:18px 0 8px}
 /* concurso arquivado (só leitura): some com os botões de criar e registrar */
-body.arquivado [data-act="new-content"],body.arquivado [data-act="new-week"],body.arquivado [data-act="new-reminder"],body.arquivado [data-act="new-error"],body.arquivado [data-act="new-review"],body.arquivado [data-act="sug-review"],body.arquivado [data-act="done-review"],body.arquivado [data-act="new-session"],body.arquivado [data-act="timer-new"],body.arquivado [data-act="timer-switch"],body.arquivado [data-act="save-closing"],body.arquivado [data-act="finish-week"],body.arquivado [data-act="import"],body.arquivado [data-act="import-plan"],body.arquivado [data-act="seed"],body.arquivado [data-act="sim-start"],body.arquivado [data-act="sim-fix"]{display:none!important}
+body.arquivado [data-act="new-content"],body.arquivado [data-act="new-week"],body.arquivado [data-act="new-reminder"],body.arquivado [data-act="new-error"],body.arquivado [data-act="new-review"],body.arquivado [data-act="sug-review"],body.arquivado [data-act="done-review"],body.arquivado [data-act="new-session"],body.arquivado [data-act="timer-new"],body.arquivado [data-act="timer-switch"],body.arquivado [data-act="save-closing"],body.arquivado [data-act="finish-week"],body.arquivado [data-act="import"],body.arquivado [data-act="gerar"],body.arquivado [data-act="import-plan"],body.arquivado [data-act="seed"],body.arquivado [data-act="sim-start"],body.arquivado [data-act="sim-fix"]{display:none!important}
 .conc-btn .count{font-size:.72rem;background:var(--pink);color:#fff;border-radius:99px;padding:0 7px;font-family:var(--f-mono)}
 .conc-rev{align-self:flex-start;margin-top:6px;font-size:.74rem}.conc-rev svg{width:13px;height:13px}
 .outros-banner{background:var(--white);box-shadow:var(--shadow)}
@@ -451,6 +455,23 @@ body.arquivado [data-act="new-content"],body.arquivado [data-act="new-week"],bod
 .tc-l{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;font-size:.88rem;border-bottom:1px solid var(--line)}
 .tc-plano .tc-l{border:0;padding:0}
 .tc-l span{color:var(--ink-2)}.tc-l b{font-variant-numeric:tabular-nums}
+.g-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.g-steps span{font-size:.74rem;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--field);color:var(--ink-3)}
+.g-steps span.on{background:var(--pink);color:#fff}.g-steps span.ok{background:var(--pink-soft);color:var(--pink-ink)}
+.g-txt{width:100%;min-height:260px;resize:vertical;font-size:.88rem;line-height:1.45}
+.g-disc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--white)}
+.g-disc.off{opacity:.5}
+.g-dh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.g-dh .g-nome{flex:1;min-width:160px;font-weight:600}.g-dh .g-peso{width:auto;min-width:150px}
+.g-disc details summary{cursor:pointer;color:var(--pink-ink);font-weight:600}
+.g-disc textarea{width:100%;margin-top:6px;font-size:.84rem;resize:vertical}
+.g-dias{display:flex;gap:6px;flex-wrap:wrap}
+.g-dia{cursor:pointer}.g-dia input{position:absolute;opacity:0;pointer-events:none}
+.g-dia span{display:inline-block;min-width:46px;text-align:center;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);font-weight:600;font-size:.84rem}
+.g-dia input:checked+span{background:var(--pink);border-color:var(--pink);color:#fff}
+.g-dia input:focus-visible+span{outline:2px solid var(--pink);outline-offset:2px}
+.g-sem{border-top:1px solid var(--line);padding:8px 0}.g-sem summary{cursor:pointer}
+.g-dia-h{margin-top:10px}.g-it{padding-left:10px}
 .ro-note{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:.82rem;color:var(--warn);font-weight:600}
 .ro-note svg{width:16px;height:16px}
 
@@ -965,7 +986,7 @@ const travado = () => arqTravado(concurso());
 const docTravado = d => !!d && !COMPARTILHADO.has(d.kind) && arqTravado(concurso(concDe(d)));
 const avisoArquivado = () => toast("Este concurso está arquivado (só leitura). Use “Liberar edição” no aviso do topo para alterar.");
 // metas por dia e intervalos de revisão podem ser de cada concurso (campo "metas" do concurso); sem isso, vale o geral
-const settings = () => Object.assign({ metaDiaria: 480, metaFds: 0, almocoMin: 60, almocoPadrao: true, intervalos: "1, 7, 15, 30" }, get("settings") || {}, concurso().metas || {});
+const settings = () => { const g = Object.assign({}, get("settings") || {}); if (concAtual() !== PRINCIPAL) delete g.plano; return Object.assign({ metaDiaria: 480, metaFds: 0, almocoMin: 60, almocoPadrao: true, intervalos: "1, 7, 15, 30" }, g, concurso().metas || {}); };
 const salvaMetasConc = extra => { const c = concurso(); return put(Object.assign({}, c, { metas: Object.assign({}, c.metas || {}, extra) })); };
 const multi = () => concursos().length > 1;
 const valeConc = txt => multi() ? `<div class="full banner" style="margin-bottom:4px">${ic("trophy")}<span>${txt.replace("{c}", `<b>${esc(concurso().nome)}</b>`)}</span></div>` : "";
@@ -1605,7 +1626,7 @@ function vVisao() {
     <div class="card">${empty("upload", "Seus registros estão neste navegador", "Clique em “Enviar para a nuvem” para trazer o seu plano e o seu progresso para cá. Não importe a planilha de novo: isso duplicaria as semanas.", `<button class="btn primary" data-act="local-send">${ic("upload")}Enviar para a nuvem</button>`)}</div>`;
   if (!ws.length) return `<div class="page-h"><div><span class="eyebrow">Visão geral</span><h1>Sua central está pronta</h1></div></div>
     <div class="card">${empty("cal", "Comece pelo seu cronograma", "Crie a primeira semana e cadastre os assuntos, ou importe a planilha de acompanhamento. Os indicadores aparecem aqui conforme você registra.",
-    `<div class="row" style="justify-content:center">${!settings().planoImportado && concAtual() === PRINCIPAL ? `<button class="btn primary" data-act="import-plan">${ic("upload")}Importar minha planilha</button>` : ""}<button class="btn ghost" data-act="new-week">${ic("plus")}Criar primeira semana</button><button class="btn ghost" data-act="import">${ic("upload")}Importar planilha</button><button class="btn ghost" data-act="seed">${ic("spark")}Ver com dados de exemplo</button></div>`)}</div>`;
+    `<div class="row" style="justify-content:center">${!settings().planoImportado && concAtual() === PRINCIPAL ? `<button class="btn primary" data-act="import-plan">${ic("upload")}Importar minha planilha</button>` : ""}<button class="btn primary" data-act="gerar">${ic("spark")}Gerar a partir do edital</button><button class="btn ghost" data-act="new-week">${ic("plus")}Criar primeira semana</button><button class="btn ghost" data-act="import">${ic("upload")}Importar planilha</button><button class="btn ghost" data-act="seed">${ic("spark")}Ver com dados de exemplo</button></div>`)}</div>`;
   const o = overall(); const t = TODAY();
   const revPend = reviews().filter(r => r.status !== "concluida").length;
   const lateRev = reviews().filter(r => r.status !== "concluida" && r.prevista && r.prevista < t).length;
@@ -1682,8 +1703,8 @@ document.addEventListener("toggle", e => { if (e.target.classList && e.target.cl
 function vCrono() {
   const ws = weeks();
   const head = `<div class="page-h"><div><span class="eyebrow">Meu cronograma</span><h1>Planejamento completo</h1><p>Todas as semanas e assuntos na ordem do seu plano. Marque o check para concluir.</p></div>
-    <div class="row"><button class="btn ghost" data-act="import">${ic("upload")}Importar planilha</button><button class="btn ghost" data-act="new-week">${ic("plus")}Nova semana</button><button class="btn primary" data-act="new-content">${ic("plus")}Novo conteúdo</button></div></div>`;
-  if (!ws.length) return head + `<div class="card">${empty("cal", "Nenhuma semana ainda", "Crie uma semana e adicione os assuntos, ou importe a planilha original para trazer tudo de uma vez.", `<div class="row" style="justify-content:center"><button class="btn primary" data-act="new-week">Criar semana</button><button class="btn ghost" data-act="seed">Ver com dados de exemplo</button></div>`)}</div>`;
+    <div class="row"><button class="btn ghost" data-act="gerar">${ic("spark")}Gerar cronograma</button><button class="btn ghost" data-act="import">${ic("upload")}Importar planilha</button><button class="btn ghost" data-act="new-week">${ic("plus")}Nova semana</button><button class="btn primary" data-act="new-content">${ic("plus")}Novo conteúdo</button></div></div>`;
+  if (!ws.length) return head + `<div class="card">${empty("cal", "Nenhuma semana ainda", "Crie uma semana e adicione os assuntos, ou importe a planilha original para trazer tudo de uma vez.", `<div class="row" style="justify-content:center"><button class="btn primary" data-act="gerar">${ic("spark")}Gerar a partir do edital</button><button class="btn ghost" data-act="new-week">Criar semana</button><button class="btn ghost" data-act="seed">Ver com dados de exemplo</button></div>`)}</div>`;
   if (cf.sem !== "atual" && cf.sem !== "todas" && cf.sem !== "passadas" && !get(cf.sem)) cf.sem = "atual";
   const passadas = ws.filter(wPassada), cw = currentWeek();
   const semOpts = [["atual", "Semana atual e próximas"], ["todas", "Todas as semanas"], ["passadas", "Só semanas anteriores"], ...ws.map((w, i) => [w.id, `Semana ${i + 1}${w.inicio ? ` · ${fmtD(w.inicio)}–${fmtD(w.fim)}` : ""}`])];
@@ -3158,6 +3179,191 @@ function planFlow() {
   };
 }
 
+/* ================= gerador de cronograma (sem planilha) ================= */
+/* O conteúdo programático colado vira disciplinas e assuntos; período, dias e horas viram semanas e dias.
+   Tudo é calculado aqui no navegador e só é salvo depois da prévia. */
+const DIAS_NOME = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+const DIAS_CURTO = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const dow = d => new Date(d + "T12:00:00").getDay();
+const segundaDe = d => addDays(d, -((dow(d) + 6) % 7));
+const PEQ = new Set(["de", "da", "do", "das", "dos", "e", "em", "a", "o", "as", "os", "na", "no", "nas", "nos", "para", "com"]);
+const maiusc = s => s === s.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(s);
+const tituloDisc = s => { s = s.replace(/[\s:;.–-]+$/, "").trim(); return maiusc(s) ? s.toLowerCase().split(" ").map((w, i) => i && PEQ.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : s; };
+const limpaTopico = s => s.replace(/\s+/g, " ").replace(/^[\s\-–•*·.;:,)]+/, "").replace(/[\s;,]+$/, "").replace(/\.$/, "").trim();
+
+// assuntos de uma disciplina: numeração do edital (1, 2, 3…; os subitens 1.1, 1.2 ficam no item), uma linha por assunto ou ponto e vírgula
+function topicosDe(txt) {
+  txt = String(txt || "").trim(); if (!txt) return [];
+  const flat = txt.replace(/\n+/g, " "), cand = [], re = /(\d{1,2})(?:[.)º°]|\s?[-–])?\s+(?=\S)/g; let m;
+  while ((m = re.exec(flat))) {
+    const i = m.index, prev = flat[i - 1], prev2 = flat[i - 2], next = flat[i + m[0].length];
+    const okPrev = i === 0 || /[\s;:]/.test(prev) || (prev === "." && !/\d/.test(prev2 || ""));
+    if (okPrev && /[A-Za-zÀ-ú"“(]/.test(next)) cand.push({ n: +m[1], i, fim: i + m[0].length });
+  }
+  const seq = []; let exp = 1;
+  for (const c of cand) if (c.n === exp) { seq.push(c); exp++; }
+  if (seq.length >= 2) return seq.map((c, k) => limpaTopico(flat.slice(c.fim, k + 1 < seq.length ? seq[k + 1].i : flat.length))).filter(Boolean);
+  const linhas = txt.split("\n").map(limpaTopico).filter(Boolean);
+  if (linhas.length >= 2) return linhas;
+  const pv = flat.split(/\s*;\s*/).map(limpaTopico).filter(Boolean);
+  if (pv.length >= 2) return pv;
+  return flat.split(/\.\s+(?=[A-ZÀ-Ú])/).map(limpaTopico).filter(Boolean);
+}
+// texto do edital → disciplinas: título em maiúsculas, ou "Nome: 1 …", ou linha terminada em dois-pontos
+function parseEdital(txt) {
+  const linhas = String(txt || "").replace(/\r/g, "").split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).filter(Boolean);
+  const discs = []; let cur = null;
+  const ehNome = s => s.length >= 3 && s.length <= 90 && !/\d/.test(s) && /[A-Za-zÀ-ú]{3}/.test(s);
+  for (const l of linhas) {
+    const m = l.match(/^([^:]{3,90}):\s*(.*)$/);
+    if (m && ehNome(m[1].trim()) && (maiusc(m[1]) || !m[2] || /^\(?1\s?[.)º°\-–]?\s/.test(m[2]))) { cur = { nome: tituloDisc(m[1]), txt: m[2] }; discs.push(cur); continue; }
+    if (maiusc(l) && ehNome(l) && !/[;,]$/.test(l)) { cur = { nome: tituloDisc(l), txt: "" }; discs.push(cur); continue; }
+    if (!cur) { cur = { nome: "Conteúdo", txt: "" }; discs.push(cur); }
+    cur.txt += (cur.txt ? "\n" : "") + l;
+  }
+  // títulos sem assuntos (ex.: "CONHECIMENTOS BÁSICOS") são só agrupadores e saem da lista
+  return discs.map(d => ({ nome: d.nome, peso: 1, on: true, topicos: topicosDe(d.txt) })).filter(d => d.topicos.length);
+}
+
+// período + horas + assuntos → semanas e dias
+function geraPlano(G) {
+  const dias = [];
+  if (G.inicio && G.fim && G.inicio <= G.fim) for (let d = G.inicio, n = 0; d <= G.fim && n < 800; d = addDays(d, 1), n++) {
+    if (!G.dias.includes(dow(d))) continue;
+    const cap = Math.round((isFds(d) ? +G.hF : +G.hU) * 60) || 0;
+    if (cap > 0) dias.push({ data: d, cap, itens: [] });
+  }
+  if (!dias.length) return { erro: "Nenhum dia de estudo no período. Confira as datas, os dias da semana e as horas por dia." };
+  const qMin = G.q ? Math.round(+G.qH * 60) || 0 : 0;
+  dias.forEach(d => { d.q = Math.min(qMin, Math.round(d.cap / 2)); d.estudo = d.cap - d.q; });
+  const ds = G.discs.filter(d => d.on && d.topicos.length);
+  if (!ds.length) return { erro: "Nenhuma disciplina marcada." };
+  // intercala as disciplinas: cada uma avança no seu ritmo e todas terminam perto do fim
+  const T = []; ds.forEach((d, di) => d.topicos.forEach((t, i) => T.push({ disciplina: d.nome, assunto: t, peso: +d.peso || 1, k: (i + 0.5) / d.topicos.length, di })));
+  T.sort((a, b) => a.k - b.k || a.di - b.di);
+  const totalEst = dias.reduce((a, d) => a + d.estudo, 0), somaPeso = T.reduce((a, t) => a + t.peso, 0), maxDia = Math.max(...dias.map(d => d.estudo));
+  const encaixa = u => {
+    const out = dias.map(() => []); let di = 0, rest = dias[0].estudo;
+    for (const t of T) {
+      let falta = t.peso * u; const partes = [];
+      while (falta > 1) {
+        if (di >= dias.length) return null;
+        if (rest < 1 || (rest < 30 && falta > rest + 15)) { di++; if (di < dias.length) rest = dias[di].estudo; continue; } // não pica assunto em sobra pequena
+        const usa = falta <= rest + 15 ? falta : rest;
+        partes.push({ di, min: usa }); falta -= usa; rest -= usa;
+      }
+      partes.forEach((p, i) => out[p.di].push({ disciplina: t.disciplina, assunto: partes.length > 1 ? `${t.assunto} (parte ${i + 1} de ${partes.length})` : t.assunto, min: p.min }));
+    }
+    return out;
+  };
+  let u = Math.min(totalEst / somaPeso, maxDia), out = null;
+  for (let i = 0; i < 60 && !(out = encaixa(u)); i++) u *= 0.97;
+  if (!out) return { erro: "Não consegui encaixar os assuntos no período. Aumente o período ou as horas por dia." };
+  const r5 = m => Math.max(5, Math.round(m / 5) * 5);
+  let ultimo = -1;
+  out.forEach((it, i) => { dias[i].itens = it.map(x => Object.assign(x, { min: r5(x.min) })); if (it.length) ultimo = i; });
+  // dias que sobram depois do último assunto viram revisão geral, passando pelas disciplinas
+  let rv = 0;
+  for (let i = ultimo + 1; i < dias.length; i++) if (dias[i].estudo > 0) { const d = ds[rv++ % ds.length]; dias[i].itens.push({ disciplina: d.nome, assunto: `Revisão geral de ${d.nome}`, min: dias[i].estudo, geral: true }); }
+  // bloco diário de questões: sobre o que foi estudado no dia de estudo anterior (no primeiro dia, sobre o próprio dia)
+  dias.forEach((d, i) => { if (!d.q) return; const base = (i ? dias[i - 1] : d).itens; const nomes = [...new Set(base.map(x => x.disciplina).filter(n => n !== "Questões e revisão"))]; d.itens.push({ disciplina: "Questões e revisão", assunto: `Resolver questões de ${nomes.join(", ") || "assuntos estudados"} e corrigir os erros${i ? " (assuntos do dia anterior)" : " (assuntos de hoje)"}`, min: d.q }); });
+  // semanas de segunda a domingo
+  const sem = []; dias.forEach(d => { const k = segundaDe(d.data); let w = sem[sem.length - 1]; if (!w || w.k !== k) sem.push(w = { k, dias: [] }); w.dias.push(d); });
+  const base = weeks().length;
+  const semanas = sem.map((w, i) => ({ nome: `Semana ${base + i + 1}`, inicio: w.dias[0].data, fim: w.dias[w.dias.length - 1].data, metaHoras: Math.round(w.dias.reduce((a, d) => a + d.cap, 0) / 30) / 2, metaFds: Math.round(w.dias.filter(d => isFds(d.data)).reduce((a, d) => a + d.cap, 0) / 30) / 2, dias: w.dias }));
+  return { semanas, dias, u, nAssuntos: T.length, revGeral: rv, fimConteudo: ultimo >= 0 ? dias[ultimo].data : null, totalMin: dias.reduce((a, d) => a + d.cap, 0) };
+}
+
+let GER = null;
+function gerador(step) {
+  const c = concurso();
+  if (!GER || GER.conc !== c.id) {
+    const hoje = TODAY(), fim = c.dataProva && c.dataProva > hoje ? addDays(c.dataProva, -1) : addDays(hoje, 55);
+    GER = { conc: c.id, txt: "", discs: [], inicio: hoje, fim, dias: [1, 2, 3, 4, 5], hU: (+settings().metaDiaria || 480) / 60, hF: (+settings().metaFds || 0) / 60 || 4, q: true, qH: 1 };
+  }
+  const G = GER;
+  step = step || (G.discs.length ? 2 : 1);
+  const passos = `<div class="g-steps">${["Conteúdo", "Disciplinas", "Período e horas", "Prévia"].map((t, i) => `<span class="${i + 1 === step ? "on" : i + 1 < step ? "ok" : ""}">${i + 1}. ${t}</span>`).join("")}</div>`;
+  const foot = (voltar, ir, rot) => `${voltar ? `<button class="btn ghost" id="gV">Voltar</button>` : `<button class="btn ghost" id="gV">Cancelar</button>`}<button class="btn primary" id="gI">${rot}</button>`;
+  if (step === 1) {
+    openDrawer("Gerar cronograma", `${passos}<div class="sect"><p class="small muted">Cole o conteúdo programático do edital, do jeito que vem. O dash separa as disciplinas e os assuntos, e você confere tudo antes de criar.</p>
+      <textarea class="inp g-txt" id="gTxt" rows="14" placeholder="LÍNGUA PORTUGUESA: 1 Compreensão e interpretação de textos. 2 Ortografia oficial. 3 Acentuação gráfica.&#10;&#10;NOÇÕES DE DIREITO CONSTITUCIONAL: 1 Princípios fundamentais. 2 Direitos e garantias fundamentais.">${esc(G.txt)}</textarea>
+      <p class="small muted">Formatos que funcionam: nome da disciplina em MAIÚSCULAS ou seguido de dois-pontos; assuntos numerados (1, 2, 3…), um por linha ou separados por ponto e vírgula. Subitens como 1.1 e 1.2 ficam junto do item principal.</p></div>`, foot(false, true, "Continuar"));
+    $("#gV").onclick = closeDrawer;
+    $("#gI").onclick = () => { G.txt = $("#gTxt").value; const d = parseEdital(G.txt); if (!d.length) { toast("Não encontrei assuntos no texto. Confira o formato."); return; } G.discs = d; gerador(2); };
+    return;
+  }
+  if (step === 2) {
+    const n = G.discs.reduce((a, d) => a + (d.on ? d.topicos.length : 0), 0);
+    openDrawer("Gerar cronograma", `${passos}<div class="sect"><p class="small"><b>${G.discs.length} disciplina${G.discs.length === 1 ? "" : "s"} · ${n} assuntos.</b> <span class="muted">Ajuste os nomes, desmarque o que não vai estudar e edite os assuntos (um por linha). O tempo diz quanto cada assunto da disciplina ocupa em relação aos outros.</span></p>
+      ${G.discs.map((d, i) => `<div class="g-disc${d.on ? "" : " off"}"><div class="g-dh"><label class="toggle" title="Incluir no cronograma"><input type="checkbox" data-gi="${i}" data-gk="on" ${d.on ? "checked" : ""}></label><input class="inp g-nome" data-gi="${i}" data-gk="nome" value="${esc(d.nome)}" aria-label="Nome da disciplina"><select class="inp g-peso" data-gi="${i}" data-gk="peso" aria-label="Tempo por assunto">${opts([["0.5", "Metade do tempo"], ["1", "Tempo normal"], ["1.5", "1,5× mais tempo"], ["2", "2× mais tempo"]], String(d.peso))}</select></div>
+        <details><summary class="small">${d.topicos.length} assunto${d.topicos.length === 1 ? "" : "s"} · ver e editar</summary><textarea class="inp" data-gi="${i}" data-gk="topicos" rows="${Math.min(12, d.topicos.length + 1)}">${esc(d.topicos.join("\n"))}</textarea></details></div>`).join("")}</div>`, foot(true, true, "Continuar"));
+    $("#dBody").querySelectorAll("[data-gk]").forEach(el => el.onchange = () => {
+      const d = G.discs[+el.dataset.gi], k = el.dataset.gk;
+      if (k === "on") { d.on = el.checked; el.closest(".g-disc").classList.toggle("off", !d.on); }
+      else if (k === "nome") d.nome = el.value.trim() || d.nome;
+      else if (k === "peso") d.peso = +el.value;
+      else if (k === "topicos") { d.topicos = el.value.split("\n").map(limpaTopico).filter(Boolean); el.closest("details").querySelector("summary").textContent = `${d.topicos.length} assunto${d.topicos.length === 1 ? "" : "s"} · ver e editar`; }
+    });
+    $("#gV").onclick = () => gerador(1);
+    $("#gI").onclick = () => { if (!G.discs.some(d => d.on && d.topicos.length)) { toast("Marque pelo menos uma disciplina"); return; } gerador(3); };
+    return;
+  }
+  if (step === 3) {
+    openDrawer("Gerar cronograma", `${passos}<form class="form" id="gForm" novalidate>
+      ${fld("Começa em", `<input type="date" name="inicio" value="${G.inicio}">`)}
+      ${fld("Termina em", `<input type="date" name="fim" value="${G.fim}">`, "", c.dataProva ? `Prova em ${fmtDY(c.dataProva)}` : "Ex.: o dia antes da prova")}
+      <div class="fld full"><span>Dias de estudo</span><div class="g-dias">${[1, 2, 3, 4, 5, 6, 0].map(k => `<label class="g-dia"><input type="checkbox" name="d${k}" ${G.dias.includes(k) ? "checked" : ""}><span>${DIAS_CURTO[k]}</span></label>`).join("")}</div></div>
+      ${fld("Horas por dia útil", `<input type="number" name="hU" min="0" max="16" step="0.5" inputmode="decimal" value="${G.hU}">`, "", "segunda a sexta")}
+      ${fld("Horas por dia no fim de semana", `<input type="number" name="hF" min="0" max="16" step="0.5" inputmode="decimal" value="${G.hF}">`, "", "vale se marcar sábado ou domingo")}
+      <label class="fld toggle full"><input type="checkbox" name="q" ${G.q ? "checked" : ""}><span>Reservar um bloco por dia para questões e revisão</span></label>
+      ${fld("Horas do bloco de questões", `<input type="number" name="qH" min="0" max="8" step="0.5" inputmode="decimal" value="${G.qH}">`, "", "sai das horas do dia")}
+      <div class="full banner" id="gRes"></div></form>`, foot(true, true, "Ver prévia"));
+    const le = () => { const f = $("#gForm"); G.inicio = f.inicio.value; G.fim = f.fim.value; G.dias = [0, 1, 2, 3, 4, 5, 6].filter(k => f["d" + k].checked); G.hU = +f.hU.value || 0; G.hF = +f.hF.value || 0; G.q = f.q.checked; G.qH = +f.qH.value || 0; };
+    const resumo = () => {
+      le(); const P = geraPlano(G), b = $("#gRes");
+      if (P.erro) { b.innerHTML = `<span style="color:var(--bad)">${esc(P.erro)}</span>`; return P; }
+      const avisos = [];
+      if (P.u < 30) avisos.push(`Fica pouco tempo por assunto (cerca de ${Math.round(P.u)} min). Considere aumentar o período ou as horas por dia.`);
+      if (P.revGeral) avisos.push(`O conteúdo termina em ${fmtDY(P.fimConteudo)}; os ${P.revGeral} dia${P.revGeral === 1 ? "" : "s"} de estudo seguinte${P.revGeral === 1 ? " vira" : "s viram"} revisão geral.`);
+      b.innerHTML = `<span><b>${P.dias.length} dias de estudo em ${P.semanas.length} semana${P.semanas.length === 1 ? "" : "s"} · ${hm(P.totalMin)} no total.</b> ${P.nAssuntos} assuntos, cerca de ${hm(P.u)} para cada um no tempo normal.${avisos.map(a => `<br>• ${a}`).join("")}</span>`;
+      return P;
+    };
+    $("#gForm").addEventListener("input", resumo); $("#gForm").addEventListener("change", resumo); resumo();
+    $("#gV").onclick = () => { le(); gerador(2); };
+    $("#gI").onclick = () => { const P = resumo(); if (P.erro) { toast(P.erro); return; } gerador(4); };
+    return;
+  }
+  // passo 4: prévia
+  const P = geraPlano(G), ja = weeks().filter(w => !w.exemplo).length, nItens = P.dias.reduce((a, d) => a + d.itens.length, 0);
+  openDrawer("Gerar cronograma", `${passos}
+    <div class="sect"><h3>${ic("weeks")}${P.semanas.length} semanas · ${nItens} conteúdos</h3>
+      <div class="tbl-wrap"><table><thead><tr><th>Semana</th><th>Período</th><th class="n">Dias</th><th class="n">Conteúdos</th><th class="n">Meta</th></tr></thead><tbody>
+      ${P.semanas.map(s => `<tr><td>${esc(s.nome)}</td><td class="num small">${fmtD(s.inicio)}–${fmtD(s.fim)}</td><td class="n">${s.dias.length}</td><td class="n">${s.dias.reduce((a, d) => a + d.itens.length, 0)}</td><td class="n">${fmtH(s.metaHoras)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="small muted">Os conteúdos entram como Pendente, com o tempo previsto de cada um. Dá para editar, mover ou apagar qualquer um depois, como os demais.</p>
+      ${ja ? `<p class="small" style="color:var(--bad)">• Este concurso já tem ${ja} semana${ja === 1 ? "" : "s"}. As novas entram depois dela${ja === 1 ? "" : "s"}.</p>` : ""}
+      ${hasExample() ? `<p class="small">• Os dados de exemplo serão apagados antes.</p>` : ""}</div>
+    <div class="sect"><h3>${ic("cal")}Dia a dia</h3>${P.semanas.map((s, si) => `<details class="g-sem"${si ? "" : " open"}><summary><b>${esc(s.nome)}</b> <span class="muted small">${fmtD(s.inicio)}–${fmtD(s.fim)} · ${fmtH(s.metaHoras)}</span></summary>${s.dias.map(d => `<p class="small g-dia-h"><b>${DIAS_NOME[dow(d.data)]} ${fmtD(d.data)}</b> <span class="muted">· ${hm(d.cap)}</span></p>${d.itens.map(it => `<p class="small g-it"><span class="num muted">${hm(it.min)}</span> <span class="muted">${esc(it.disciplina)}:</span> ${esc(it.assunto)}</p>`).join("")}`).join("")}</details>`).join("")}</div>`,
+    `<button class="btn ghost" id="gV">Voltar</button><button class="btn primary" id="gI">${ic("check")}Criar cronograma</button>`);
+  $("#gV").onclick = () => gerador(3);
+  $("#gI").onclick = async () => {
+    const b = $("#gI"); b.disabled = true; $("#gV").disabled = true;
+    try {
+      for (const d of [...S.docs.values()].filter(x => x.exemplo)) await del(d.id);
+      const docs = []; let ord = weeks().reduce((a, w) => Math.max(a, w.ordem || 0), 0);
+      P.semanas.forEach(s => {
+        const w = { id: uid("wk"), kind: "week", nome: s.nome, ordem: ++ord, inicio: s.inicio, fim: s.fim, metaHoras: s.metaHoras, metaFds: s.metaFds || null, origem: "gerador" };
+        docs.push(w);
+        s.dias.forEach((d, di) => d.itens.forEach((it, ii) => docs.push({ id: uid("ct"), kind: "content", weekId: w.id, ordem: di * 100 + ii + 1, disciplina: it.disciplina, assunto: it.assunto, status: "pendente", prevista: d.data, dia: DIAS_NOME[dow(d.data)], planejadoMin: it.min, concluidaEm: "", qResolvidas: null, qCorretas: null, obs: "", revisar: false, origem: "gerador" })));
+      });
+      for (let i = 0; i < docs.length; i += 8) { await Promise.all(docs.slice(i, i + 8).map(put)); b.textContent = `Criando… ${Math.round(Math.min(docs.length, i + 8) / docs.length * 100)}%`; }
+      const dsOn = G.discs.filter(d => d.on && d.topicos.length);
+      await salvaMetasConc({ plano: { titulo: `Planejamento de estudos — ${c.nome}`, periodo: `${fmtDY(P.semanas[0].inicio)} a ${fmtDY(P.semanas[P.semanas.length - 1].fim)}`, carga: `${fmtH(G.hU)} por dia útil${G.dias.some(k => k === 0 || k === 6) && G.hF ? `, ${fmtH(G.hF)} no fim de semana` : ""} · ${G.dias.map(k => DIAS_CURTO[k]).join(", ")}`, distribuicao: `${dsOn.length} disciplinas intercaladas${G.q ? ` | ${fmtH(G.qH)} de questões e revisão por dia` : ""}`, observacao: `Gerado em ${fmtDY(TODAY())} a partir do conteúdo programático colado. Confira o edital e as retificações.` } });
+      GER = null; selWeek = null; closeDrawer(); toast(`Cronograma criado: ${P.semanas.length} semanas e ${docs.length - P.semanas.length} conteúdos`); go("crono");
+    } catch (e) { b.disabled = false; $("#gV").disabled = false; b.textContent = "Tentar de novo"; if (!e || e.message !== "arquivado") toast("A criação parou no meio. Toque em Tentar de novo."); }
+  };
+}
+
 /* ================= exemplo ================= */
 async function seedExample() {
   const t = TODAY(); const mon = addDays(t, -((new Date(t + "T12:00").getDay() + 6) % 7) - 14);
@@ -3255,7 +3461,7 @@ function bindView() {
   on("#hWeek", "change", e => { hWeek = e.target.value; render(); });
 }
 // num concurso arquivado (só leitura): ações que alteram registros ficam bloqueadas; formulários abrem só para consulta
-const ARQ_BLOQ = new Set(["toggle", "new-content", "new-week", "kmove", "new-reminder", "toggle-reminder", "new-error", "new-review", "sug-review", "done-review", "new-session", "timer-new", "timer-switch", "timer-pause", "timer-resume", "timer-stop", "save-closing", "finish-week", "import", "import-plan", "seed", "sim-start", "sim-fix"]);
+const ARQ_BLOQ = new Set(["gerar", "toggle", "new-content", "new-week", "kmove", "new-reminder", "toggle-reminder", "new-error", "new-review", "sug-review", "done-review", "new-session", "timer-new", "timer-switch", "timer-pause", "timer-resume", "timer-stop", "save-closing", "finish-week", "import", "import-plan", "seed", "sim-start", "sim-fix"]);
 const ARQ_LEITURA = new Set(["open-content", "edit-week", "edit-error", "edit-review", "edit-session", "edit-reminder", "hours-config"]);
 document.addEventListener("click", async e => {
   const a = e.target.closest("[data-act]"); if (!a) return;
@@ -3329,6 +3535,7 @@ document.addEventListener("click", async e => {
     case "finish-week": saveClosing(id, true); break;
     case "week-summary": showWeekSummary(id); break;
     case "import": importFlow(); break;
+    case "gerar": gerador(); break;
     case "import-plan": planFlow(); break;
     case "wgroup": wGroup = a.dataset.g; render(); break;
     case "seed": seedExample(); break;
