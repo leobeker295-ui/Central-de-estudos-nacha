@@ -441,6 +441,16 @@ tr:last-child td{border-bottom:0}
 .rs-t{font-size:.9rem;margin:18px 0 8px}
 /* concurso arquivado (só leitura): some com os botões de criar e registrar */
 body.arquivado [data-act="new-content"],body.arquivado [data-act="new-week"],body.arquivado [data-act="new-reminder"],body.arquivado [data-act="new-error"],body.arquivado [data-act="new-review"],body.arquivado [data-act="sug-review"],body.arquivado [data-act="done-review"],body.arquivado [data-act="new-session"],body.arquivado [data-act="timer-new"],body.arquivado [data-act="timer-switch"],body.arquivado [data-act="save-closing"],body.arquivado [data-act="finish-week"],body.arquivado [data-act="import"],body.arquivado [data-act="import-plan"],body.arquivado [data-act="seed"],body.arquivado [data-act="sim-start"],body.arquivado [data-act="sim-fix"]{display:none!important}
+.conc-btn .count{font-size:.72rem;background:var(--pink);color:#fff;border-radius:99px;padding:0 7px;font-family:var(--f-mono)}
+.conc-rev{align-self:flex-start;margin-top:6px;font-size:.74rem}.conc-rev svg{width:13px;height:13px}
+.outros-banner{background:var(--white);box-shadow:var(--shadow)}
+.tc-card.on{box-shadow:0 0 0 2px var(--pink),var(--shadow)}
+.tc-card .card-h{align-items:flex-start}
+.tc-plano{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.tc-ls{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.tc-l{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;font-size:.88rem;border-bottom:1px solid var(--line)}
+.tc-plano .tc-l{border:0;padding:0}
+.tc-l span{color:var(--ink-2)}.tc-l b{font-variant-numeric:tabular-nums}
 .ro-note{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:.82rem;color:var(--warn);font-weight:600}
 .ro-note svg{width:16px;height:16px}
 
@@ -931,11 +941,16 @@ const concDe = d => d.concurso || PRINCIPAL;
 const CONC_KEY = "central-estudos-concurso";
 let CONC = null, CONC_FORCA = null, editaArquivado = null; // editaArquivado: concurso arquivado com edição liberada nesta visita
 try { CONC = localStorage.getItem(CONC_KEY); } catch (e) { }
+let docsVer = 0, concCache = null; // docsVer muda a cada alteração em S.docs; a lista de concursos é refeita só quando muda
+const mudou = () => { docsVer++; };
 function concursos() {
+  if (concCache && concCache.v === docsVer && concCache.m === S.docs) return concCache.l;
   const l = [...S.docs.values()].filter(d => d.kind === "concurso");
   if (!l.some(c => c.id === PRINCIPAL)) l.push({ id: PRINCIPAL, kind: "concurso", nome: "Prefeitura de Curitiba · FAFIPA", criadoEm: "" });
   // em andamento primeiro (mais novo no topo); depois os arquivados, do mais recente ao mais antigo
-  return l.sort((a, b) => (!!a.arquivadoEm - !!b.arquivadoEm) || (b.arquivadoEm || "").localeCompare(a.arquivadoEm || "") || (b.criadoEm || "").localeCompare(a.criadoEm || ""));
+  l.sort((a, b) => (!!a.arquivadoEm - !!b.arquivadoEm) || (b.arquivadoEm || "").localeCompare(a.arquivadoEm || "") || (b.criadoEm || "").localeCompare(a.criadoEm || ""));
+  concCache = { v: docsVer, m: S.docs, l };
+  return l;
 }
 function concAtual() {
   if (CONC_FORCA) return CONC_FORCA;
@@ -949,10 +964,14 @@ const arqTravado = c => !!(c && c.arquivadoEm && editaArquivado !== c.id);
 const travado = () => arqTravado(concurso());
 const docTravado = d => !!d && !COMPARTILHADO.has(d.kind) && arqTravado(concurso(concDe(d)));
 const avisoArquivado = () => toast("Este concurso está arquivado (só leitura). Use “Liberar edição” no aviso do topo para alterar.");
-const settings = () => Object.assign({ metaDiaria: 480, metaFds: 0, almocoMin: 60, almocoPadrao: true, intervalos: "1, 7, 15, 30" }, get("settings") || {});
+// metas por dia e intervalos de revisão podem ser de cada concurso (campo "metas" do concurso); sem isso, vale o geral
+const settings = () => Object.assign({ metaDiaria: 480, metaFds: 0, almocoMin: 60, almocoPadrao: true, intervalos: "1, 7, 15, 30" }, get("settings") || {}, concurso().metas || {});
+const salvaMetasConc = extra => { const c = concurso(); return put(Object.assign({}, c, { metas: Object.assign({}, c.metas || {}, extra) })); };
+const multi = () => concursos().length > 1;
+const valeConc = txt => multi() ? `<div class="full banner" style="margin-bottom:4px">${ic("trophy")}<span>${txt.replace("{c}", `<b>${esc(concurso().nome)}</b>`)}</span></div>` : "";
 let LS_KEY = "central-estudos-local-v1";
 
-function lsLoad() { try { const raw = localStorage.getItem(LS_KEY); if (raw) JSON.parse(raw).forEach(d => S.docs.set(d.id, d)); } catch (e) { } }
+function lsLoad() { try { const raw = localStorage.getItem(LS_KEY); if (raw) JSON.parse(raw).forEach(d => S.docs.set(d.id, d)); } catch (e) { } mudou(); }
 function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify([...S.docs.values()])); } catch (e) { } }
 
 async function put(doc) {
@@ -963,7 +982,7 @@ async function put(doc) {
     if (docTravado(doc)) { avisoArquivado(); throw new Error("arquivado"); }
   }
   doc.atualizadoEm = new Date().toISOString();
-  S.docs.set(doc.id, doc);
+  S.docs.set(doc.id, doc); mudou();
   if (S.mode === "db") {
     try { const { id, ...body } = doc; await S.col.doc(id).set(body); }
     catch (e) { toast(e && e.code === "quota_exceeded" ? "Espaço do banco cheio. Exclua registros antigos para continuar." : "Não consegui salvar. Verifique a conexão e tente de novo."); throw e; }
@@ -971,7 +990,7 @@ async function put(doc) {
 }
 async function del(id) {
   if (docTravado(get(id))) { avisoArquivado(); throw new Error("arquivado"); }
-  S.docs.delete(id);
+  S.docs.delete(id); mudou();
   if (S.mode === "db") { try { await S.col.doc(id).delete(); } catch (e) { toast("Não consegui excluir. Tente de novo."); } }
   else lsSave();
 }
@@ -1037,11 +1056,11 @@ async function cloudLoad() {
 function cloudEvent(p) {
   if (p.eventType === "DELETE") {
     if ((p.old.owner && p.old.owner !== S.user.id) || !S.docs.has(p.old.id)) return;
-    S.docs.delete(p.old.id);
+    S.docs.delete(p.old.id); mudou();
   } else {
     const d = { id: p.new.id, ...p.new.data }, cur = get(d.id);
     if (cur && (cur.atualizadoEm || "") >= (d.atualizadoEm || "")) return;
-    S.docs.set(d.id, d);
+    S.docs.set(d.id, d); mudou();
   }
   laterRender();
 }
@@ -1301,13 +1320,13 @@ const hbars = rows => rows.map(r => `<div class="hb"><span class="lbl" title="${
 
 /* ================= navegação ================= */
 const VIEWS = [
-  ["visao", "Visão geral", "home"], ["crono", "Cronograma", "cal"], ["semanas", "Semanas", "weeks"],
+  ["visao", "Visão geral", "home"], ["todos", "Todos os concursos", "trophy"], ["crono", "Cronograma", "cal"], ["semanas", "Semanas", "weeks"],
   ["erros", "Caderno de erros", "err"], ["simulados", "Simulados", "quiz"], ["revisoes", "Revisões", "rev"], ["desempenho", "Desempenho", "perf"],
   ["horas", "Horas líquidas", "clock"], ["biblioteca", "Biblioteca", "lib"], ["mapas", "Mapas mentais", "map"], ["fechamentos", "Fechamentos", "close"], ["lembretes", "Lembretes", "note"],
 ];
 // abas agrupadas em módulos no menu (computador e "Mais" do celular)
-const MENU = [[null, ["visao"]], ["Planejamento", ["crono", "semanas", "lembretes"]], ["Prática", ["erros", "simulados", "revisoes"]], ["Materiais", ["biblioteca", "mapas"]], ["Acompanhamento", ["desempenho", "horas", "fechamentos"]]];
-const navGroups = () => MENU.map(([t, ks]) => (t ? `<div class="nav-g">${t}</div>` : "") + navHTML(ks.map(k => VIEWS.find(v => v[0] === k)))).join("");
+const MENU = [[null, ["visao", "todos"]], ["Planejamento", ["crono", "semanas", "lembretes"]], ["Prática", ["erros", "simulados", "revisoes"]], ["Materiais", ["biblioteca", "mapas"]], ["Acompanhamento", ["desempenho", "horas", "fechamentos"]]];
+const navGroups = () => MENU.map(([t, ks]) => (t ? `<div class="nav-g">${t}</div>` : "") + navHTML(ks.filter(k => k !== "todos" || (S.ready && multi())).map(k => VIEWS.find(v => v[0] === k)))).join("");
 let route = "visao", selWeek = null;
 try { const h = location.hash.slice(1); if (VIEWS.some(v => v[0] === h) || h === "conta") route = h; } catch (e) { }
 function go(r, opt) { route = r; if (opt && opt.week) selWeek = opt.week; closeDrawer(); render(); window.scrollTo(0, 0); }
@@ -1437,8 +1456,9 @@ function render() {
   if (S.mode === "offline") { $("#view").innerHTML = `<div class="card">${empty("spark", "Não consegui abrir seus registros", "A conexão com a nuvem falhou. Verifique a internet e tente de novo.", `<button class="btn primary" data-act="cloud-retry">Tentar de novo</button>`)}</div>`; return; }
   if (!S.ready) { $("#view").innerHTML = `<div class="card">${empty("spark", "Abrindo sua central", "Buscando seus registros…")}</div>`; return; }
   const pend = localPending().length;
-  const v = { visao: vVisao, crono: vCrono, semanas: vSemanas, erros: vErros, simulados: vSimulados, revisoes: vRevisoes, desempenho: vDesempenho, horas: vHoras, biblioteca: vBiblioteca, mapas: vMapas, fechamentos: vFechamentos, lembretes: vLembretes, conta: vConta }[route];
-  $("#view").innerHTML = arqBanner() + (S.mode === "local" ? localBanner() : "") + (pend ? sendBanner(pend) : "") + (!settings().planoImportado && !pend && concAtual() === PRINCIPAL ? planBanner() : "") + (hasExample() ? exampleBanner() : "") + (route === "visao" ? appBanner() : "") + v();
+  if (route === "todos" && !multi()) route = "visao";
+  const v = { todos: vTodos, visao: vVisao, crono: vCrono, semanas: vSemanas, erros: vErros, simulados: vSimulados, revisoes: vRevisoes, desempenho: vDesempenho, horas: vHoras, biblioteca: vBiblioteca, mapas: vMapas, fechamentos: vFechamentos, lembretes: vLembretes, conta: vConta }[route];
+  $("#view").innerHTML = (route === "todos" ? "" : arqBanner()) + (route === "visao" ? outrosBanner() : "") + (S.mode === "local" ? localBanner() : "") + (pend ? sendBanner(pend) : "") + (!settings().planoImportado && !pend && concAtual() === PRINCIPAL && route !== "todos" ? planBanner() : "") + (hasExample() ? exampleBanner() : "") + (route === "visao" ? appBanner() : "") + v();
   const eb = $("#view .page-h .eyebrow") || $("#view .hero .eyebrow");
   if (eb && HELP[route]) eb.outerHTML = `<div class="eyebrow-row">${eb.outerHTML}${helpHTML(route)}</div>`;
   bindView(); fillThumbs();
@@ -1457,7 +1477,15 @@ const sendBanner = n => `<div class="banner" style="background:var(--white);box-
 
 /* ---------- Concursos: seletor, aviso, lista, novo, arquivar e resumo ---------- */
 const concSituacao = c => c.arquivadoEm ? `Arquivado em ${fmtDY(c.arquivadoEm)}` : "Em andamento";
-const concBtn = () => { const c = concurso(); return `<button class="conc-btn${c.arquivadoEm ? " arq" : ""}" data-act="concursos" title="Trocar de concurso">${ic(c.arquivadoEm ? "box" : "trophy")}<span class="conc-t"><small>${c.arquivadoEm ? "Arquivado" : "Concurso"}</small><b>${esc(c.nome)}</b></span>${ic("chev", "conc-chev")}</button>`; };
+// revisões que vencem hoje ou estão atrasadas, por concurso
+const revDue = id => comConcurso(id, () => { const t = TODAY(), rs = reviews().filter(r => r.status !== "concluida" && r.prevista && r.prevista <= t); return { hoje: rs.filter(r => r.prevista === t).length, atras: rs.filter(r => r.prevista < t).length, n: rs.length }; });
+const outrosDue = () => concursos().filter(c => !c.arquivadoEm && c.id !== concAtual()).map(c => Object.assign({ c }, revDue(c.id))).filter(x => x.n);
+const revTxt = x => [x.hoje ? `${x.hoje} para hoje` : "", x.atras ? `${x.atras} atrasada${x.atras === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+const concBtn = () => { const c = concurso(), n = outrosDue().reduce((a, x) => a + x.n, 0); return `<button class="conc-btn${c.arquivadoEm ? " arq" : ""}" data-act="concursos" title="Trocar de concurso">${ic(c.arquivadoEm ? "box" : "trophy")}<span class="conc-t"><small>${c.arquivadoEm ? "Arquivado" : "Concurso"}</small><b>${esc(c.nome)}</b></span>${n ? `<span class="count" title="${n} revis${n === 1 ? "ão" : "ões"} para hoje ou atrasada${n === 1 ? "" : "s"} em outros concursos">${n}</span>` : ""}${ic("chev", "conc-chev")}</button>`; };
+function outrosBanner() {
+  const l = outrosDue(); if (!l.length) return "";
+  return `<div class="banner outros-banner">${ic("rev")}<span><b>Revisões em outros concursos.</b> ${l.map(x => `${esc(x.c.nome)}: ${revTxt(x)}`).join(" · ")}</span><div class="row">${l.length === 1 ? `<button class="btn sm primary" data-act="conc-abrir" data-id="${l[0].c.id}" data-go-rev="1">Abrir ${esc(l[0].c.nome)}</button>` : `<button class="btn sm primary" data-go="todos">Ver todos</button>`}</div></div>`;
+}
 function arqBanner() {
   const c = concurso(); if (!c || !c.arquivadoEm) return "";
   if (!travado()) return `<div class="banner arq-banner on">${ic("unlock")}<span><b>Edição liberada.</b> Você está alterando “${esc(c.nome)}”, que continua arquivado.</span><div class="row"><button class="btn sm primary" data-act="conc-travar">${ic("lock")}Voltar para só leitura</button></div></div>`;
@@ -1472,14 +1500,15 @@ function concNumeros(id) {
   });
 }
 function concursosView() {
-  const atual = concAtual();
+  const atual = concAtual(), rdC = {}, rd = c => rdC[c.id] || (rdC[c.id] = revDue(c.id));
   const item = c => { const n = concNumeros(c.id), on = c.id === atual;
     return `<div class="conc-li${on ? " on" : ""}${c.arquivadoEm ? " arq" : ""}"><span class="conc-ic">${ic(c.arquivadoEm ? "box" : "trophy")}</span>
-      <div class="conc-txt"><b>${esc(c.nome)}</b><small>${concSituacao(c)}${n.semanas ? ` · ${n.semanas} semana${n.semanas === 1 ? "" : "s"} · ${Math.round(n.o.pct)}% do plano` : " · sem registros ainda"}</small></div>
+      <div class="conc-txt"><b>${esc(c.nome)}</b><small>${concSituacao(c)}${n.semanas ? ` · ${n.semanas} semana${n.semanas === 1 ? "" : "s"} · ${Math.round(n.o.pct)}% do plano` : " · sem registros ainda"}</small>${!c.arquivadoEm && rd(c).n ? `<span class="chip pink conc-rev">${ic("rev")}Revisões: ${revTxt(rd(c))}</span>` : ""}</div>
       <div class="row conc-acts"><button class="btn sm ghost" data-act="conc-resumo" data-id="${c.id}">Resumo</button>${on ? `<span class="chip ok">Aberto</span>` : `<button class="btn sm primary" data-act="conc-abrir" data-id="${c.id}">Abrir</button>`}</div></div>`; };
   const c = concurso();
   openDrawer("Seus concursos", `<p class="muted small" style="margin-bottom:14px">Cada concurso tem cronograma, semanas, caderno de erros, revisões, simulados, horas, fechamentos e lembretes próprios. A <b>Biblioteca</b> e os <b>Mapas mentais</b> aparecem em todos.</p>
     <div class="list">${concursos().map(item).join("")}</div>
+    ${multi() ? `<button class="btn ghost sm" style="margin-top:10px" data-go="todos">${ic("weeks")}Ver todos os concursos lado a lado</button>` : ""}
     <div class="conc-sec"><h3>Concurso aberto: ${esc(c.nome)}</h3>${c.arquivadoEm
       ? `<p class="muted small">Arquivado em ${fmtDY(c.arquivadoEm)}. Se voltar a estudar para ele, desarquive.</p><div class="row"><button class="btn sm ghost" data-act="conc-dados" data-id="${c.id}">${ic("edit")}Editar nome e resultado</button><button class="btn sm ghost" data-act="conc-desarquivar">${ic("unlock")}Desarquivar</button></div>`
       : `<p class="muted small">Terminou esta fase? Arquive para guardar tudo como está e consultar quando quiser.</p><div class="row"><button class="btn sm ghost" data-act="conc-dados" data-id="${c.id}">${ic("edit")}Editar nome</button><button class="btn sm ghost" data-act="conc-arquivar">${ic("box")}Arquivar este concurso</button></div>`}</div>`,
@@ -1543,6 +1572,30 @@ function concResumo(id = concAtual()) {
     ${!o.total && !n.erros ? `<p class="muted small" style="margin-top:12px">Ainda não há registros neste concurso.</p>` : ""}`,
     `<button class="btn ghost" id="rsF">Fechar</button>${id !== concAtual() ? `<button class="btn primary" data-act="conc-abrir" data-id="${id}">Abrir este concurso</button>` : `<button class="btn ghost" data-act="conc-dados" data-id="${id}">${ic("edit")}${c.arquivadoEm ? "Editar resultado" : "Editar dados"}</button>`}`);
   $("#rsF").onclick = closeDrawer;
+}
+
+/* ---------- Todos os concursos: os ativos lado a lado ---------- */
+function vTodos() {
+  const t = TODAY(), seg = addDays(t, -((new Date(t + "T12:00:00").getDay() + 6) % 7)), dom = addDays(seg, 6), atual = concAtual();
+  const soma = l => l.reduce((a, s) => a + sessionMin(s), 0);
+  const ativos = concursos().filter(c => !c.arquivadoEm), arq = concursos().filter(c => c.arquivadoEm);
+  const D = ativos.map(c => comConcurso(c.id, () => {
+    const ss = sessions();
+    return { c, o: overall(), cw: currentWeek(), hoje: soma(ss.filter(s => s.data === t)), semana: soma(ss.filter(s => s.data >= seg && s.data <= dom)), meta: metaDoDia(t), rev: revDue(c.id), errAb: errors().filter(e => e.status !== "corrigido").length };
+  }));
+  const tot = k => D.reduce((a, d) => a + d[k], 0), revN = D.reduce((a, d) => a + d.rev.n, 0), revA = D.reduce((a, d) => a + d.rev.atras, 0);
+  const kpi = (l, v, sub) => `<div class="kpi"><label>${l}</label><b class="num">${v}</b><small>${sub}</small></div>`;
+  const linha = (l, v) => `<div class="tc-l"><span>${l}</span><b>${v}</b></div>`;
+  const card = d => { const on = d.c.id === atual, o = d.o;
+    return `<div class="card tc-card${on ? " on" : ""}"><div class="card-h"><div><span class="eyebrow">${on ? "Aberto agora" : "Em andamento"}</span><h2>${esc(d.c.nome)}</h2><p>${d.cw ? esc(d.cw.nome) + (d.cw.inicio ? ` · ${fmtD(d.cw.inicio)}–${fmtD(d.cw.fim)}` : "") : "Nenhuma semana cadastrada"}${d.c.dataProva ? ` · prova em ${fmtDY(d.c.dataProva)}` : ""}</p></div>${on ? `<span class="chip ok">Aberto</span>` : `<button class="btn sm primary" data-act="conc-abrir" data-id="${d.c.id}">Abrir</button>`}</div>
+      <div class="tc-plano"><div class="tc-l"><span>Plano</span><b>${Math.round(o.pct)}% · ${o.done}/${o.total}</b></div>${bar(o.pct)}</div>
+      <div class="tc-ls">${linha("Hoje", `${hm(d.hoje)}${d.meta ? ` de ${hm(d.meta)}` : ""}`)}${linha("Nesta semana", hm(d.semana))}${linha("Acertos", fmtPct(o.acc))}${linha("Revisões", d.rev.n ? `<span class="chip pink">${revTxt(d.rev)}</span>` : "em dia")}${linha("Erros sem correção", d.errAb)}</div></div>`; };
+  const maxS = Math.max(...D.map(d => d.semana), 1);
+  return `<div class="page-h"><div><span class="eyebrow">Todos os concursos</span><h1>Seus concursos lado a lado</h1><p>Cada concurso continua com os próprios dados. Aqui você vê os ativos juntos e soma o tempo de estudo de todos.</p></div><div class="row"><button class="btn ghost" data-act="concursos">${ic("swap")}Gerenciar concursos</button><button class="btn primary" data-act="conc-novo">${ic("plus")}Novo concurso</button></div></div>
+    <div class="kpis home2">${kpi("Estudado hoje", hm(tot("hoje")), tot("meta") ? `de ${hm(tot("meta"))} somando as metas` : "somando todos os concursos")}${kpi("Nesta semana", hm(tot("semana")), `${fmtD(seg)} a ${fmtD(dom)}, todos os concursos`)}${kpi("Revisões para hoje", revN, revA ? `${revA} atrasada${revA === 1 ? "" : "s"}` : "nenhuma atrasada")}${kpi("Concursos ativos", ativos.length, arq.length ? `+ ${arq.length} arquivado${arq.length === 1 ? "" : "s"}` : "nenhum arquivado")}</div>
+    ${D.length ? `<div class="grid g2">${D.map(card).join("")}</div>` : `<div class="card">${empty("trophy", "Nenhum concurso em andamento", "Todos os seus concursos estão arquivados. Crie um novo para começar.", `<button class="btn primary" data-act="conc-novo">${ic("plus")}Novo concurso</button>`)}</div>`}
+    ${D.length > 1 ? `<div class="card"><div class="card-h"><h2>Horas nesta semana por concurso</h2><p>${fmtD(seg)} a ${fmtD(dom)}</p></div>${hbars(D.map(d => ({ l: d.c.nome, p: d.semana / maxS * 100, v: hm(d.semana) })))}</div>` : ""}
+    ${arq.length ? `<div class="card"><div class="card-h"><h2>Arquivados</h2><p>Guardados para consulta</p></div><div class="list">${arq.map(c => `<div class="conc-li arq"><span class="conc-ic">${ic("box")}</span><div class="conc-txt"><b>${esc(c.nome)}</b><small>Arquivado em ${fmtDY(c.arquivadoEm)}${c.resultado ? ` · ${esc(c.resultado)}` : ""}</small></div><div class="row conc-acts"><button class="btn sm ghost" data-act="conc-resumo" data-id="${c.id}">Resumo</button><button class="btn sm ghost" data-act="conc-abrir" data-id="${c.id}">Abrir</button></div></div>`).join("")}</div></div>` : ""}`;
 }
 
 /* ---------- Visão geral ---------- */
@@ -2459,6 +2512,7 @@ function goalsForm(wid) {
   const i0 = Math.max(0, ws.indexOf(w0));
   let manual = false; // a meta da semana só segue as diárias enquanto não for digitada à mão
   openDrawer("Metas de horas", `<form class="form" id="goalForm">
+    ${valeConc("As metas por dia valem só para o concurso {c}. O desconto do almoço vale para todos.")}
     ${fld("Meta por dia útil (seg a sex)", `<input type="number" step="0.5" min="0" inputmode="decimal" id="mg-d" value="${(+s.metaDiaria || 0) / 60}">`, "", "horas por dia")}
     ${fld("Meta por dia no fim de semana (sáb e dom)", `<input type="number" step="0.5" min="0" inputmode="decimal" id="mg-f" value="${(+s.metaFds || 0) / 60}">`, "", "horas por dia · 0 = sem meta")}
     ${w0 ? fld(`Meta da ${esc(w0.nome)} (horas)`, `<input type="number" step="0.5" min="0" inputmode="decimal" id="mg-w" value="${w0.metaHoras ?? ""}">`, "full", `<span id="mg-h"></span>`) : ""}
@@ -2492,7 +2546,8 @@ function goalsForm(wid) {
     if (fv === "" || +fv < 0) { toast("Informe a meta do fim de semana (0 se não houver)"); return; }
     if (w0 && manual && ($("#mg-w").value === "" || +$("#mg-w").value < 0)) { toast("Informe a meta da semana"); return; }
     const f = form($("#goalForm")), ch = plan();
-    await put(Object.assign({}, get("settings") || {}, { id: "settings", kind: "settings", metaDiaria: Math.round(+dv * 60), metaFds: Math.round(+fv * 60), almocoMin: +f.almocoMin || 0, almocoPadrao: f.almocoPadrao }));
+    await put(Object.assign({}, get("settings") || {}, { id: "settings", kind: "settings", almocoMin: +f.almocoMin || 0, almocoPadrao: f.almocoPadrao }));
+    await salvaMetasConc({ metaDiaria: Math.round(+dv * 60), metaFds: Math.round(+fv * 60) });
     for (const x of ch) await put(Object.assign({}, get(x.w.id), { metaHoras: x.para, metaFds: x.fds }));
     closeDrawer(); toast("Metas salvas" + (ch.length ? ` · ${ch.length} semana${ch.length === 1 ? "" : "s"} atualizada${ch.length === 1 ? "" : "s"}` : "")); render();
   };
@@ -3209,7 +3264,7 @@ document.addEventListener("click", async e => {
   if (travado() && ARQ_LEITURA.has(act)) roProxima = true; // abre o formulário só para consulta
   switch (act) {
     case "concursos": concursosView(); break;
-    case "conc-abrir": trocaConcurso(id); toast(concurso(id).arquivadoEm ? "Concurso arquivado aberto para consulta" : "Concurso aberto"); break;
+    case "conc-abrir": trocaConcurso(id); if (a.dataset.goRev) go("revisoes"); toast(concurso(id).arquivadoEm ? "Concurso arquivado aberto para consulta" : "Concurso aberto"); break;
     case "conc-novo": concForm("novo"); break;
     case "conc-arquivar": concForm("arquivar", concurso()); break;
     case "conc-dados": concForm("dados", concurso(id)); break;
@@ -3308,10 +3363,11 @@ document.addEventListener("click", async e => {
     case "rev-config": {
       const s = settings();
       openDrawer("Intervalos de revisão", `<form class="form" id="setForm">
+        ${valeConc("Estes intervalos valem só para o concurso {c}.")}
         ${fld("Intervalos de revisão (dias)", `<input name="intervalos" id="st-i" value="${esc(s.intervalos)}">`, "full", "Separe por vírgula. Ex.: 1, 7, 15, 30")}
       </form>`, `<button class="btn ghost" id="stC">Cancelar</button><button class="btn primary" id="stS">Salvar</button>`);
       $("#stC").onclick = closeDrawer;
-      $("#stS").onclick = async () => { const f = form($("#setForm")); await put(Object.assign({}, get("settings") || {}, { id: "settings", kind: "settings", intervalos: f.intervalos || "1, 7, 15, 30" })); closeDrawer(); toast("Intervalos salvos"); render(); };
+      $("#stS").onclick = async () => { const f = form($("#setForm")); await salvaMetasConc({ intervalos: f.intervalos || "1, 7, 15, 30" }); closeDrawer(); toast("Intervalos salvos"); render(); };
       break;
     }
   }

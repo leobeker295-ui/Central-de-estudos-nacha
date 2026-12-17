@@ -9,7 +9,7 @@ Publicado em https://central-de-estudosnacha.vercel.app/
 - Tudo fica em um único arquivo, `index.html` (HTML, CSS e JavaScript, sem etapa de build).
 - Os dados ficam no **Supabase**, com login: a tabela `docs` guarda os registros e o bucket privado `mapas` guarda as imagens dos mapas mentais. Cada login só acessa os próprios dados (RLS).
 - A chave que aparece no código é a chave pública (publishable) do Supabase; quem protege os dados é o login.
-- **Concursos:** cada concurso tem cronograma, semanas, erros, revisões, simulados, horas, fechamentos e lembretes próprios (campo `concurso` em cada registro; os registros sem esse campo são do primeiro concurso). Biblioteca, mapas mentais e configurações valem para todos. Um concurso arquivado abre em modo só leitura, com a opção de liberar a edição.
+- **Concursos:** cada concurso tem cronograma, semanas, erros, revisões, simulados, horas, fechamentos e lembretes próprios (campo `concurso` em cada registro; os registros sem esse campo são do primeiro concurso). Biblioteca, mapas mentais e configurações valem para todos. Um concurso arquivado abre em modo só leitura, com a opção de liberar a edição. Vários concursos podem ficar ativos ao mesmo tempo: a aba **Todos os concursos** mostra os ativos lado a lado, o seletor avisa de revisões vencidas nos outros, e as metas por dia e os intervalos de revisão podem ser de cada concurso (campo `metas` do concurso; sem ele vale o geral).
 - Sem conexão com a nuvem, o dash funciona em modo local (só no navegador) e oferece enviar esses registros para a nuvem depois.
 
 ## Publicação
