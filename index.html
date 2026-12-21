@@ -422,6 +422,12 @@ tr:last-child td{border-bottom:0}
 .conc-btn .conc-chev{width:15px;height:15px;color:var(--side-mute)}
 .sheet .conc-btn{grid-column:1/-1;color:var(--ink);background:var(--bg-2,var(--pink-soft))}
 .sheet .conc-t small,.sheet .conc-btn .conc-chev{color:var(--ink-3)}
+.fc-m{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.fc-m>div{width:100%;display:flex;flex-direction:column;gap:8px}
+.fc-l{display:grid;grid-template-columns:minmax(0,1fr) 86px 92px 34px;gap:8px;align-items:center}
+.fc-hd{font-size:.74rem;font-weight:600;color:var(--ink-3)}.fc-m>.fc-hd{display:grid}
+.fc-r{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:14px;margin:4px 0 14px}
+.fc-n{display:flex;gap:14px;align-items:center}.fc-n>b{font-size:1.9rem;font-family:var(--f-display)}.fc-n small{display:block;color:var(--ink-3)}
+@media (max-width:480px){.fc-l{grid-template-columns:minmax(0,1fr) 66px 66px 30px;gap:6px}.fc-l .inp{padding:9px 8px}}
 .arq-banner{background:var(--warn-soft)}
 .arq-banner>svg,.arq-banner b{color:var(--warn)}
 .arq-banner.on{background:var(--pink-soft)}.arq-banner.on>svg,.arq-banner.on b{color:var(--pink-ink)}
@@ -949,16 +955,31 @@ const tipoChip = r => `<span class="chip ${rTipo(r) === "erros" ? "bad" : "pink"
 
 /* ================= armazenamento ================= */
 const S = { docs: new Map(), mode: "loading", db: null, col: null, assets: null, downloads: null, ready: false };
-const all = k => { const c = COMPARTILHADO.has(k) ? null : concAtual(); return [...S.docs.values()].filter(d => d.kind === k && (!c || concDe(d) === c)); };
-const get = id => S.docs.get(id);
+const all = k => { const c = COMPARTILHADO.has(k) ? null : concAtual(); return [...S.docs.values()].filter(d => d.kind === k && (!c || c === TODOS || concsDe(d).includes(c))).map(visao); };
+const get = id => visao(S.docs.get(id));
+// um conteúdo que cai em vários concursos tem uma semana em cada um (campo "semanas"): aqui vale a do concurso aberto
+function visao(d) { const c = d && d.semanas ? concAtual() : null; return c && d.semanas[c] ? Object.assign({}, d, { weekId: d.semanas[c], _v: c }) : d; }
 
 /* ================= concursos ================= */
 /* Cada concurso tem cronograma, semanas, erros, revisões, simulados, horas, fechamentos e lembretes próprios.
    Biblioteca, mapas mentais e configurações (perfil, aparência, metas, funis) valem para todos.
    Registros sem o campo "concurso" pertencem ao primeiro concurso: é tudo o que existia antes desta função. */
 const PRINCIPAL = "concurso-1";
-const COMPARTILHADO = new Set(["concurso", "settings", "material", "mindmap"]);
+const COMPARTILHADO = new Set(["concurso", "settings", "material", "mindmap", "timer"]);
+const TODOS = "*"; // visão somada: cada registro entra uma única vez, mesmo que valha para vários concursos
 const concDe = d => d.concurso || PRINCIPAL;
+const concsDoc = d => d.concursos && d.concursos.length ? d.concursos : [concDe(d)];
+// concursos de um registro. Conteúdo pode valer para vários (campo "concursos"); horas, erros e revisões ligados a ele
+// acompanham o conteúdo, mas não contam para um concurso cuja prova já tinha passado.
+function concsDe(d) {
+  let o = null;
+  if (d.kind === "session" || d.kind === "error") o = d.contentId && S.docs.get(d.contentId);
+  else if (d.kind === "review") { o = d; for (let i = 0; o && i < 8 && o.kind !== "content"; i++) o = S.docs.get(o.kind === "error" ? o.contentId : o.origemId); }
+  if (!o || o.kind !== "content" || !o.concursos) return concsDoc(d);
+  const dia = d.kind === "review" ? d.prevista : d.data;
+  const l = o.concursos.filter(id => { const c = S.docs.get(id); return !(c && c.dataProva && dia && dia > c.dataProva); });
+  return l.length ? l : o.concursos;
+}
 const CONC_KEY = "central-estudos-concurso";
 let CONC = null, CONC_FORCA = null, editaArquivado = null; // editaArquivado: concurso arquivado com edição liberada nesta visita
 try { CONC = localStorage.getItem(CONC_KEY); } catch (e) { }
@@ -979,12 +1000,12 @@ function concAtual() {
   if (CONC && l.some(c => c.id === CONC)) return CONC;
   return (l.find(c => !c.arquivadoEm) || l[0]).id;
 }
-const concurso = (id = concAtual()) => concursos().find(c => c.id === id);
+const concurso = (id = concAtual()) => id === TODOS ? { id: TODOS, kind: "concurso", nome: "Todos os concursos" } : concursos().find(c => c.id === id);
 const comConcurso = (id, fn) => { const ant = CONC_FORCA; CONC_FORCA = id; try { return fn(); } finally { CONC_FORCA = ant; } };
 const arqTravado = c => !!(c && c.arquivadoEm && editaArquivado !== c.id);
 const travado = () => arqTravado(concurso());
-const docTravado = d => !!d && !COMPARTILHADO.has(d.kind) && arqTravado(concurso(concDe(d)));
-const avisoArquivado = () => toast("Este concurso está arquivado (só leitura). Use “Liberar edição” no aviso do topo para alterar.");
+const docTravado = d => !!d && !COMPARTILHADO.has(d.kind) && concsDe(d).every(id => arqTravado(concurso(id))); // compartilhado só trava quando todos os concursos dele estão encerrados
+const avisoArquivado = () => toast("Este concurso está encerrado (só leitura). Use “Liberar edição” no aviso do topo para alterar.");
 // metas por dia e intervalos de revisão podem ser de cada concurso (campo "metas" do concurso); sem isso, vale o geral
 const settings = () => { const g = Object.assign({}, get("settings") || {}); if (concAtual() !== PRINCIPAL) delete g.plano; return Object.assign({ metaDiaria: 480, metaFds: 0, almocoMin: 60, almocoPadrao: true, intervalos: "1, 7, 15, 30" }, g, concurso().metas || {}); };
 const salvaMetasConc = extra => { const c = concurso(); return put(Object.assign({}, c, { metas: Object.assign({}, c.metas || {}, extra) })); };
@@ -997,6 +1018,7 @@ function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify([...S.docs
 
 async function put(doc) {
   doc = JSON.parse(JSON.stringify(doc));
+  if (doc._v) { doc.semanas[doc._v] = doc.weekId; doc.weekId = doc.semanas[concDe(doc)] || doc.weekId; delete doc._v; }
   if (!COMPARTILHADO.has(doc.kind)) {
     const cur = get(doc.id), c = cur ? concDe(cur) : (doc.concurso || concAtual());
     if (c === PRINCIPAL) delete doc.concurso; else doc.concurso = c;
@@ -1166,7 +1188,8 @@ function weekOfDate(d) {
   return ws.find(w => w.inicio && w.fim && w.inicio <= d && d <= w.fim) || (isFds(d) ? ws.find(w => w.inicio && w.fim && w.fim < d && d <= domingoDe(w.fim)) : undefined);
 }
 // meta do dia: dia útil (seg a sex) ou fim de semana (sáb e dom)
-const metaDoDia = d => (isFds(d) ? +settings().metaFds : +settings().metaDiaria) || 0;
+// (com "metaPlano" no concurso, a meta é o tempo previsto no cronograma dele para aquele dia)
+const metaDoDia = d => settings().metaPlano ? contents().filter(c => c.prevista === d).reduce((t, c) => t + (+c.planejadoMin || 0), 0) : (isFds(d) ? +settings().metaFds : +settings().metaDiaria) || 0;
 function sessionWeek(s) {
   if (s.contentId && get(s.contentId)) return get(s.contentId).weekId;
   const w = weekOfDate(s.data); return w ? w.id : null;
@@ -1240,7 +1263,7 @@ function openDrawer(title, body, foot, onClose) {
     $("#dBody").querySelectorAll("input,textarea").forEach(el => { if (["checkbox", "radio", "file", "range", "color"].includes(el.type)) el.disabled = true; else el.readOnly = true; });
     $("#dBody").querySelectorAll("select").forEach(el => el.disabled = true);
     $("#dBody").querySelectorAll("button:not([data-act=open-map]):not([data-act=dl-mat])").forEach(el => el.disabled = true);
-    $("#dFoot").innerHTML = `<span class="ro-note">${ic("lock")}Concurso arquivado · só leitura</span><button class="btn ghost" type="button" id="roClose">Fechar</button><div hidden>${foot || ""}</div>`;
+    $("#dFoot").innerHTML = `<span class="ro-note">${ic("lock")}Concurso encerrado · só leitura</span><button class="btn ghost" type="button" id="roClose">Fechar</button><div hidden>${foot || ""}</div>`;
     $("#roClose").onclick = closeDrawer;
   }
   $("#drawer").classList.add("on"); $("#scrim").classList.add("on"); $("#dBody").scrollTop = 0;
@@ -1398,12 +1421,12 @@ const HELP = {
   desempenho: {
     serve: "Mostra quanto você domina cada disciplina e assunto pelo percentual de acertos nas questões. É o termômetro da sua preparação para a prova.",
     fazer: ["Lance as questões resolvidas e corretas dentro de cada conteúdo, nas Semanas ou no Cronograma. Os números desta aba vêm de lá.", "Filtre por semana, disciplina ou assunto: os indicadores, os gráficos e a tabela acompanham o filtro.", "Abra os assuntos em “Merecem atenção” (abaixo de 70%) e planeje uma revisão ou mais questões.", "Em “Gerar relatório”, salve um PDF com os indicadores e a lista por assunto, ou baixe a planilha para abrir no Excel."],
-    dica: "Verde: 80% ou mais. Amarelo: de 70% a 79%. Vermelho: abaixo de 70%.",
+    dica: "“Todos somados” junta as questões de todos os concursos. Verde: 80% ou mais. Amarelo: de 70% a 79%. Vermelho: abaixo de 70%.",
   },
   horas: {
     serve: "Mede o tempo de estudo real, sem as pausas, e compara com a sua meta diária. As horas líquidas mostram se a rotina planejada está sendo cumprida.",
     fazer: ["Clique em “Iniciar estudo”, escolha a matéria e o timer começa. Use Pausar/Retomar nas paradas e “Encerrar” no fim: o bloco é salvo sozinho, já sem as pausas.", "O timer aparece no topo de todas as abas e continua contando mesmo se fechar a página. Dá para iniciar no computador e encerrar pelo celular.", "Mudou de matéria? Use “Trocar matéria”: o bloco atual é salvo e o timer recomeça na nova.", "Se preferir lançar depois, use “Novo bloco” e informe início, término e pausas.", "Marque “Descontar almoço” só se o almoço não foi lançado como pausa, para não descontar duas vezes.", "Troque a data no seletor para ver ou corrigir outros dias.", "Use “Ajustar metas” para definir a meta do dia útil (seg a sex) e a do fim de semana (sáb e dom). A meta da semana soma as duas (ou recebe um valor seu) e vale em todas as abas.", "O sábado e o domingo logo depois de uma semana contam nela. O quadro “Dias úteis × fim de semana” mostra quanto de cada meta já foi cumprido."],
-    dica: "Vincule o bloco a um conteúdo para as horas aparecerem nele e na semana certa.",
+    dica: "Vincule o bloco a um conteúdo para as horas aparecerem nele e na semana certa. Em “Todos somados”, veja o tempo e as questões de todos os concursos juntos.",
   },
   biblioteca: {
     serve: "Reúne num só lugar os links de estudo (resumos, PDFs online, Google Docs, vídeos, sites), organizados por disciplina, semana e Links úteis.",
@@ -1479,7 +1502,7 @@ function render() {
   const pend = localPending().length;
   if (route === "todos" && !multi()) route = "visao";
   const v = { todos: vTodos, visao: vVisao, crono: vCrono, semanas: vSemanas, erros: vErros, simulados: vSimulados, revisoes: vRevisoes, desempenho: vDesempenho, horas: vHoras, biblioteca: vBiblioteca, mapas: vMapas, fechamentos: vFechamentos, lembretes: vLembretes, conta: vConta }[route];
-  $("#view").innerHTML = (route === "todos" ? "" : arqBanner()) + (route === "visao" ? outrosBanner() : "") + (S.mode === "local" ? localBanner() : "") + (pend ? sendBanner(pend) : "") + (!settings().planoImportado && !pend && concAtual() === PRINCIPAL && route !== "todos" ? planBanner() : "") + (hasExample() ? exampleBanner() : "") + (route === "visao" ? appBanner() : "") + v();
+  $("#view").innerHTML = (route === "todos" ? "" : arqBanner()) + (route === "visao" ? fecharBanner() + outrosBanner() : "") + (S.mode === "local" ? localBanner() : "") + (pend ? sendBanner(pend) : "") + (!settings().planoImportado && !pend && concAtual() === PRINCIPAL && route !== "todos" ? planBanner() : "") + (hasExample() ? exampleBanner() : "") + (route === "visao" ? appBanner() : "") + v();
   const eb = $("#view .page-h .eyebrow") || $("#view .hero .eyebrow");
   if (eb && HELP[route]) eb.outerHTML = `<div class="eyebrow-row">${eb.outerHTML}${helpHTML(route)}</div>`;
   bindView(); fillThumbs();
@@ -1497,20 +1520,20 @@ const localBanner = () => `<div class="banner" style="background:var(--warn-soft
 const sendBanner = n => `<div class="banner" style="background:var(--white);box-shadow:var(--shadow)">${ic("upload")}<span><b>${n} registro${n === 1 ? " salvo" : "s salvos"} só neste navegador.</b> Envie para a nuvem para não perder e para ver em qualquer computador ou celular.</span><div class="row"><button class="btn sm ghost" data-act="local-skip">Ignorar</button><button class="btn sm primary" data-act="local-send">Enviar para a nuvem</button></div></div>`;
 
 /* ---------- Concursos: seletor, aviso, lista, novo, arquivar e resumo ---------- */
-const concSituacao = c => c.arquivadoEm ? `Arquivado em ${fmtDY(c.arquivadoEm)}` : "Em andamento";
+const concSituacao = c => c.arquivadoEm ? `Encerrado em ${fmtDY(c.arquivadoEm)}` : "Em andamento";
 // revisões que vencem hoje ou estão atrasadas, por concurso
-const revDue = id => comConcurso(id, () => { const t = TODAY(), rs = reviews().filter(r => r.status !== "concluida" && r.prevista && r.prevista <= t); return { hoje: rs.filter(r => r.prevista === t).length, atras: rs.filter(r => r.prevista < t).length, n: rs.length }; });
-const outrosDue = () => concursos().filter(c => !c.arquivadoEm && c.id !== concAtual()).map(c => Object.assign({ c }, revDue(c.id))).filter(x => x.n);
+const revDue = (id, fora) => comConcurso(id, () => { const t = TODAY(), rs = reviews().filter(r => r.status !== "concluida" && r.prevista && r.prevista <= t && !(fora && concsDe(r).includes(fora))); return { hoje: rs.filter(r => r.prevista === t).length, atras: rs.filter(r => r.prevista < t).length, n: rs.length }; });
+const outrosDue = () => concursos().filter(c => !c.arquivadoEm && c.id !== concAtual()).map(c => Object.assign({ c }, revDue(c.id, concAtual()))).filter(x => x.n);
 const revTxt = x => [x.hoje ? `${x.hoje} para hoje` : "", x.atras ? `${x.atras} atrasada${x.atras === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
-const concBtn = () => { const c = concurso(), n = outrosDue().reduce((a, x) => a + x.n, 0); return `<button class="conc-btn${c.arquivadoEm ? " arq" : ""}" data-act="concursos" title="Trocar de concurso">${ic(c.arquivadoEm ? "box" : "trophy")}<span class="conc-t"><small>${c.arquivadoEm ? "Arquivado" : "Concurso"}</small><b>${esc(c.nome)}</b></span>${n ? `<span class="count" title="${n} revis${n === 1 ? "ão" : "ões"} para hoje ou atrasada${n === 1 ? "" : "s"} em outros concursos">${n}</span>` : ""}${ic("chev", "conc-chev")}</button>`; };
+const concBtn = () => { const c = concurso(), n = outrosDue().reduce((a, x) => a + x.n, 0); return `<button class="conc-btn${c.arquivadoEm ? " arq" : ""}" data-act="concursos" title="Trocar de concurso">${ic(c.arquivadoEm ? "box" : "trophy")}<span class="conc-t"><small>${c.arquivadoEm ? "Encerrado" : "Concurso"}</small><b>${esc(c.nome)}</b></span>${n ? `<span class="count" title="${n} revis${n === 1 ? "ão" : "ões"} para hoje ou atrasada${n === 1 ? "" : "s"} em outros concursos">${n}</span>` : ""}${ic("chev", "conc-chev")}</button>`; };
 function outrosBanner() {
   const l = outrosDue(); if (!l.length) return "";
   return `<div class="banner outros-banner">${ic("rev")}<span><b>Revisões em outros concursos.</b> ${l.map(x => `${esc(x.c.nome)}: ${revTxt(x)}`).join(" · ")}</span><div class="row">${l.length === 1 ? `<button class="btn sm primary" data-act="conc-abrir" data-id="${l[0].c.id}" data-go-rev="1">Abrir ${esc(l[0].c.nome)}</button>` : `<button class="btn sm primary" data-go="todos">Ver todos</button>`}</div></div>`;
 }
 function arqBanner() {
   const c = concurso(); if (!c || !c.arquivadoEm) return "";
-  if (!travado()) return `<div class="banner arq-banner on">${ic("unlock")}<span><b>Edição liberada.</b> Você está alterando “${esc(c.nome)}”, que continua arquivado.</span><div class="row"><button class="btn sm primary" data-act="conc-travar">${ic("lock")}Voltar para só leitura</button></div></div>`;
-  return `<div class="banner arq-banner">${ic("box")}<span><b>Concurso arquivado em ${fmtDY(c.arquivadoEm)}.</b> Você está consultando “${esc(c.nome)}” em modo só leitura.</span><div class="row"><button class="btn sm ghost" data-act="conc-resumo">${ic("trophy")}Resumo</button><button class="btn sm ghost" data-act="conc-editar">${ic("unlock")}Liberar edição</button><button class="btn sm primary" data-act="concursos">${ic("swap")}Trocar concurso</button></div></div>`;
+  if (!travado()) return `<div class="banner arq-banner on">${ic("unlock")}<span><b>Edição liberada.</b> Você está alterando “${esc(c.nome)}”, que continua encerrado.</span><div class="row"><button class="btn sm primary" data-act="conc-travar">${ic("lock")}Voltar para só leitura</button></div></div>`;
+  return `<div class="banner arq-banner">${ic("box")}<span><b>Concurso encerrado em ${fmtDY(c.arquivadoEm)}.</b> Você está consultando “${esc(c.nome)}” em modo só leitura.</span><div class="row"><button class="btn sm ghost" data-act="conc-resumo">${ic("trophy")}Resumo</button><button class="btn sm ghost" data-act="conc-editar">${ic("unlock")}Liberar edição</button><button class="btn sm primary" data-act="concursos">${ic("swap")}Trocar concurso</button></div></div>`;
 }
 function concNumeros(id) {
   return comConcurso(id, () => {
@@ -1531,8 +1554,8 @@ function concursosView() {
     <div class="list">${concursos().map(item).join("")}</div>
     ${multi() ? `<button class="btn ghost sm" style="margin-top:10px" data-go="todos">${ic("weeks")}Ver todos os concursos lado a lado</button>` : ""}
     <div class="conc-sec"><h3>Concurso aberto: ${esc(c.nome)}</h3>${c.arquivadoEm
-      ? `<p class="muted small">Arquivado em ${fmtDY(c.arquivadoEm)}. Se voltar a estudar para ele, desarquive.</p><div class="row"><button class="btn sm ghost" data-act="conc-dados" data-id="${c.id}">${ic("edit")}Editar nome e resultado</button><button class="btn sm ghost" data-act="conc-desarquivar">${ic("unlock")}Desarquivar</button></div>`
-      : `<p class="muted small">Terminou esta fase? Arquive para guardar tudo como está e consultar quando quiser.</p><div class="row"><button class="btn sm ghost" data-act="conc-dados" data-id="${c.id}">${ic("edit")}Editar nome</button><button class="btn sm ghost" data-act="conc-arquivar">${ic("box")}Arquivar este concurso</button></div>`}</div>`,
+      ? `<p class="muted small">Encerrado em ${fmtDY(c.arquivadoEm)}. Tudo continua salvo para consulta. Se voltar a estudar para ele, reabra.</p><div class="row"><button class="btn sm ghost" data-act="conc-dados" data-id="${c.id}">${ic("edit")}Editar nome</button><button class="btn sm ghost" data-act="conc-fechar" data-id="${c.id}">${ic("trophy")}Resultado da prova</button><button class="btn sm ghost" data-act="conc-desarquivar">${ic("unlock")}Reabrir</button></div>`
+      : `<p class="muted small">Já fez a prova? Feche o concurso: você lança os acertos e tudo fica salvo para consulta.</p><div class="row"><button class="btn sm ghost" data-act="conc-dados" data-id="${c.id}">${ic("edit")}Editar nome e data</button><button class="btn sm primary" data-act="conc-fechar" data-id="${c.id}">${ic("trophy")}Fechar concurso e lançar acertos</button></div>`}</div>`,
     `<button class="btn ghost" id="ccF">Fechar</button><button class="btn primary" data-act="conc-novo">${ic("plus")}Novo concurso</button>`);
   $("#ccF").onclick = closeDrawer;
 }
@@ -1546,18 +1569,16 @@ function trocaConcurso(id) {
   Object.assign(sf, { disc: "", conts: [] }); hWeek = "";
   closeDrawer(); go("visao");
 }
-function concForm(modo, c = {}) { // modo: novo | arquivar | dados
-  const t = { novo: "Novo concurso", arquivar: "Arquivar concurso", dados: "Dados do concurso" }[modo];
+function concForm(modo, c = {}) { // modo: novo | dados
+  const t = { novo: "Novo concurso", dados: "Dados do concurso" }[modo];
   const intro = {
     novo: "O novo concurso começa vazio: crie as semanas ou importe a planilha do novo plano. A Biblioteca e os Mapas mentais continuam disponíveis.",
-    arquivar: "Nada é apagado. Cronograma, semanas, erros, revisões, simulados, horas e fechamentos ficam guardados como estão, em modo só leitura. Quando precisar alterar algo, é só liberar a edição.",
     dados: "",
   }[modo];
   openDrawer(t, `${intro ? `<p class="muted small" style="margin-bottom:14px">${intro}</p>` : ""}<form class="form" id="ccForm" novalidate>
       ${fld("Nome do concurso", `<input name="nome" id="cc-n" value="${esc(c.nome || "")}" maxlength="80" placeholder="Ex.: TJ-PR · Técnico Judiciário" required>`, "full")}
       ${fld("Data da prova", `<input type="date" name="dataProva" value="${esc(c.dataProva || "")}">`, "", "Opcional")}
-      ${modo !== "novo" ? fld("Resultado", `<input name="resultado" value="${esc(c.resultado || "")}" maxlength="120" placeholder="Ex.: aprovado, 82 pontos, 15º lugar">`, "", "Opcional. Dá para preencher depois.") : ""}
-    </form>`, `<button class="btn ghost" id="ccC">Cancelar</button><button class="btn primary" id="ccS">${modo === "novo" ? "Criar e abrir" : modo === "arquivar" ? `${ic("box")}Arquivar` : "Salvar"}</button>`);
+    </form>`, `<button class="btn ghost" id="ccC">Cancelar</button><button class="btn primary" id="ccS">${modo === "novo" ? "Criar e abrir" : "Salvar"}</button>`);
   $("#ccC").onclick = closeDrawer;
   $("#ccS").onclick = async () => {
     const f = form($("#ccForm")), nome = (f.nome || "").trim();
@@ -1567,19 +1588,83 @@ function concForm(modo, c = {}) { // modo: novo | arquivar | dados
       await put({ id, kind: "concurso", nome, dataProva: f.dataProva || "", criadoEm: new Date().toISOString() });
       trocaConcurso(id); toast("Concurso criado. Comece pelo cronograma."); return;
     }
-    const doc = Object.assign({}, c, { nome, dataProva: f.dataProva || "", resultado: (f.resultado || "").trim() });
-    if (modo === "arquivar") doc.arquivadoEm = TODAY();
+    const doc = Object.assign({}, c, { nome, dataProva: f.dataProva || "" });
     await put(doc);
-    if (modo === "arquivar") { editaArquivado = null; toast("Concurso arquivado. Ele continua aqui para consulta."); concursosView(); render(); }
-    else { closeDrawer(); toast("Dados salvos"); render(); }
+    closeDrawer(); toast("Dados salvos"); render();
   };
+}
+/* ---------- Fechamento do concurso: resultado da prova ---------- */
+const provaTxt = c => c.prova && +c.prova.total > 0 ? `${c.prova.acertos} de ${c.prova.total} (${fmtPct(pct1(+c.prova.acertos, +c.prova.total))})` : "";
+const SITUACOES = ["Aguardando resultado", "Aprovado dentro das vagas", "Aprovado no cadastro de reserva", "Não aprovado"];
+// a prova já passou (data da prova ou, sem ela, fim da última semana) e o concurso continua aberto
+const jaPassou = c => { if (c.arquivadoEm) return false; if (c.dataProva) return c.dataProva < TODAY(); return comConcurso(c.id, () => { const ws = weeks().filter(w => w.fim && !w.exemplo); return ws.length > 0 && ws.every(w => w.fim < TODAY()); }); };
+const fecharBanner = () => concursos().filter(jaPassou).map(c => `<div class="banner">${ic("trophy")}<span><b>${esc(c.nome)}: a prova já passou?</b> Feche o concurso e lance seus acertos. Tudo continua salvo para consulta.</span><div class="row"><button class="btn sm primary" data-act="conc-fechar" data-id="${c.id}">Fechar concurso</button></div></div>`).join("");
+function fechaConcurso(id) {
+  const c = concurso(id); if (!c || id === TODOS) return;
+  const p = c.prova || {}, novo = !c.arquivadoEm;
+  const mats = p.materias && p.materias.length ? p.materias : (c.materias || []).map(m => ({ d: m.d, q: m.q, c: "" }));
+  // só as revisões que não servem a outro concurso em andamento
+  const revs = novo ? comConcurso(id, reviews).filter(r => r.status !== "concluida" && !concsDe(r).some(x => x !== id && !(concurso(x) || {}).arquivadoEm)) : [];
+  const linha = m => `<div class="fc-l"><input class="inp" data-m="d" value="${esc(m.d)}" placeholder="Matéria" aria-label="Matéria" maxlength="80"><input class="inp" data-m="c" type="number" min="0" inputmode="numeric" value="${esc(m.c ?? "")}" aria-label="Acertos"><input class="inp" data-m="q" type="number" min="0" inputmode="numeric" value="${esc(m.q ?? "")}" aria-label="Questões"><button type="button" class="icon-btn" data-m="x" aria-label="Remover matéria">${ic("trash")}</button></div>`;
+  openDrawer(novo ? "Fechar concurso" : "Resultado da prova", `<p class="muted small" style="margin-bottom:14px">${novo ? `“${esc(c.nome)}” passa para encerrado, em modo só leitura. Cronograma, horas, erros, revisões e simulados continuam salvos para consulta.` : `Resultado de “${esc(c.nome)}”.`}</p>
+    <form class="form" id="fcForm" novalidate>
+      ${fld("Data da prova", `<input type="date" name="dataProva" max="${TODAY()}" value="${esc(c.dataProva || "")}">`)}
+      ${fld("Situação", `<select name="situacao">${opts(SITUACOES, p.situacao || SITUACOES[0])}</select>`)}
+      ${fld("Acertos na prova", `<input type="number" min="0" inputmode="numeric" name="acertos" id="fc-a" value="${esc(p.acertos ?? "")}">`)}
+      ${fld("Total de questões", `<input type="number" min="1" inputmode="numeric" name="total" id="fc-t" value="${esc(p.total ?? (mats.reduce((a, m) => a + (+m.q || 0), 0) || ""))}">`)}
+      <div class="full banner" id="fc-p" aria-live="polite"></div>
+      <div class="full fc-m"><b>Acertos por matéria</b><p class="muted small">Opcional. Se preencher os acertos de todas, o total lá em cima é somado sozinho.</p><div class="fc-l fc-hd"><span>Matéria</span><span>Acertos</span><span>Questões</span></div><div id="fc-ls">${mats.map(linha).join("")}</div><button type="button" class="btn sm ghost" id="fc-add">${ic("plus")}Matéria</button></div>
+      ${fld("Nota da redação ou discursiva", `<input name="redacao" maxlength="40" value="${esc(p.redacao)}" placeholder="Ex.: 16 de 20">`, "", "Opcional")}
+      ${fld("Classificação ou nota final", `<input name="resultado" maxlength="120" value="${esc(c.resultado)}" placeholder="Ex.: 82 pontos, 15º lugar">`, "", "Opcional. Dá para lançar depois.")}
+      ${fld("O que levar para a próxima prova", `<textarea name="obs" rows="3" maxlength="1000">${esc(p.obs)}</textarea>`, "full", "Opcional")}
+      ${revs.length ? `<label class="fld full toggle"><input type="checkbox" name="revs"><span>Marcar também ${revs.length === 1 ? "a revisão pendente" : `as ${revs.length} revisões pendentes`} como concluída${revs.length === 1 ? "" : "s"}</span></label>` : ""}
+    </form>`, `<button class="btn ghost" id="fcC">Cancelar</button><button class="btn primary" id="fcS">${novo ? `${ic("trophy")}Fechar concurso` : "Salvar resultado"}</button>`);
+  const box = $("#fc-ls");
+  const ler = () => [...box.children].map(l => { const v = k => l.querySelector(`[data-m="${k}"]`).value.trim(); return { d: v("d"), c: v("c"), q: v("q") }; }).filter(m => m.d);
+  const upd = e => {
+    const ms = ler();
+    if (e && e.target.closest("#fc-ls") && ms.length && ms.every(m => m.c !== "" && m.q !== "")) { $("#fc-a").value = ms.reduce((a, m) => a + +m.c, 0); $("#fc-t").value = ms.reduce((a, m) => a + +m.q, 0); }
+    const a = $("#fc-a").value, t = +$("#fc-t").value, est = comConcurso(id, overall).acc;
+    $("#fc-p").innerHTML = `<span>${a !== "" && t > 0 ? `<b>${fmtPct(pct1(+a, t))} de acertos na prova.</b>` : "Informe acertos e total para ver o percentual."}${est != null ? ` Nos estudos: ${fmtPct(est)}.` : ""}</span>`;
+  };
+  $("#fcForm").addEventListener("input", upd); upd();
+  box.onclick = e => { const x = e.target.closest('[data-m="x"]'); if (x) { x.closest(".fc-l").remove(); upd(); } };
+  $("#fc-add").onclick = () => { box.insertAdjacentHTML("beforeend", linha({ d: "", c: "", q: "" })); box.lastElementChild.querySelector("input").focus(); };
+  $("#fcForm").onsubmit = e => e.preventDefault();
+  $("#fcC").onclick = closeDrawer;
+  $("#fcS").onclick = async () => {
+    const f = form($("#fcForm")), ms = ler();
+    if ((f.acertos === "") !== (f.total === "") && f.acertos !== "") { toast("Informe também o total de questões"); return; }
+    if (f.acertos !== "" && +f.acertos > +f.total) { toast("Os acertos não podem passar do total de questões"); return; }
+    if (ms.some(m => m.c !== "" && m.q !== "" && +m.c > +m.q)) { toast("Há matéria com mais acertos do que questões"); return; }
+    const b = $("#fcS"); b.disabled = true;
+    try {
+      if (f.revs) for (const r of revs) await put(Object.assign({}, r, { status: "concluida", concluidaEm: f.dataProva || TODAY() }));
+      // "numeros" é a foto dos estudos no fechamento: conteúdo compartilhado pode ganhar questões depois, por causa de outro concurso
+      const numeros = novo ? comConcurso(id, overall) : c.numeros;
+      const doc = Object.assign({}, c, { numeros, dataProva: f.dataProva || "", resultado: f.resultado, prova: { acertos: f.acertos === "" ? null : +f.acertos, total: f.total === "" ? null : +f.total, situacao: f.situacao, redacao: f.redacao, obs: f.obs, materias: ms.map(m => ({ d: m.d, c: m.c === "" ? "" : +m.c, q: m.q === "" ? "" : +m.q })) } });
+      if (novo) doc.arquivadoEm = TODAY();
+      await put(doc);
+    } catch (e) { b.disabled = false; return; }
+    editaArquivado = null; render(); concResumo(id); toast(novo ? "Concurso fechado. Tudo continua salvo para consulta." : "Resultado salvo");
+  };
+}
+function provaCard(c, n) {
+  const p = c.prova; if (!p && !c.resultado) return c.arquivadoEm ? `<div class="banner" style="margin:4px 0 14px">${ic("trophy")}<span>Os acertos da prova ainda não foram lançados.</span><div class="row"><button class="btn sm primary" data-act="conc-fechar" data-id="${c.id}">Lançar</button></div></div>` : "";
+  const tem = p && +p.total > 0 && p.acertos != null, pc = tem ? pct1(p.acertos, p.total) : null, est = n.o.acc;
+  const ms = ((p && p.materias) || []).filter(m => m.c !== "" && +m.q > 0);
+  return `<div class="fc-r">${tem ? `<div class="fc-n"><b class="num" style="color:${accCor(pc)}">${fmtPct(pc)}</b><span><b>${p.acertos} de ${p.total}</b> questões certas na prova${est != null ? `<small>nos estudos: ${fmtPct(est)}</small>` : ""}</span></div>${barCor(pc, accCor(pc))}` : ""}
+    <div class="row" style="gap:6px">${p && p.situacao ? `<span class="chip ${/^Aprovado/.test(p.situacao) ? "ok" : p.situacao[0] === "N" ? "bad" : "and"}">${esc(p.situacao)}</span>` : ""}${p && p.redacao ? `<span class="chip">Redação: ${esc(p.redacao)}</span>` : ""}${c.resultado ? `<span class="chip">${esc(c.resultado)}</span>` : ""}</div>
+    ${ms.length ? `<div>${ms.map(m => { const a = pct1(+m.c, +m.q); return `<div class="hb acc"><span class="lbl" title="${esc(m.d)}">${esc(m.d)}<small>${m.c}/${m.q} questões</small></span>${barCor(a, accCor(a))}<span class="v"><span class="chip ${accCls(a)}">${fmtPct(a)}</span></span></div>`; }).join("")}</div>` : ""}
+    ${p && p.obs ? `<p class="small">${esc(p.obs).replace(/\n/g, "<br>")}</p>` : ""}</div>`;
 }
 function concResumo(id = concAtual()) {
   const c = concurso(id); if (!c) return;
-  const n = concNumeros(id), o = n.o;
+  const n = concNumeros(id); if (c.arquivadoEm && c.numeros && comConcurso(id, contents).some(x => concsDoc(x).length > 1)) n.o = c.numeros;
+  const o = n.o;
   const k = (i, l, v, sub) => `<div class="rs-k"><span>${ic(i)}</span><label>${l}</label><b class="num">${v}</b><small>${sub}</small></div>`;
   openDrawer("Resumo do concurso", `<div class="rs-h"><span class="conc-ic${c.arquivadoEm ? " arq" : ""}">${ic(c.arquivadoEm ? "box" : "trophy")}</span><div><h3>${esc(c.nome)}</h3><p class="muted small">${concSituacao(c)}${n.de ? ` · estudos de ${fmtDY(n.de)} a ${fmtDY(n.ate)}` : ""}${c.dataProva ? ` · prova em ${fmtDY(c.dataProva)}` : ""}</p></div></div>
-    ${c.resultado ? `<div class="banner" style="margin:4px 0 14px">${ic("trophy")}<span><b>Resultado:</b> ${esc(c.resultado)}</span></div>` : ""}
+    ${provaCard(c, n)}
     <div class="rs-grid">
       ${k("check", "Conclusão do plano", Math.round(o.pct) + "%", `${o.done} de ${o.total} conteúdos`)}
       ${k("clock", "Horas líquidas", hm(o.min), o.meta ? `meta ${hm(o.meta)}` : `${n.semanas} semanas`)}
@@ -1591,7 +1676,7 @@ function concResumo(id = concAtual()) {
     ${n.horas.length ? `<h3 class="rs-t">Horas por disciplina</h3><div>${hbars(n.horas.slice(0, 10).map(h => ({ l: h.d, p: h.done / n.horas[0].done * 100, v: hm(h.done) })))}</div>` : ""}
     ${n.disc.length ? `<h3 class="rs-t">Acertos por disciplina</h3><div>${hbars(n.disc.slice(0, 10))}</div>` : ""}
     ${!o.total && !n.erros ? `<p class="muted small" style="margin-top:12px">Ainda não há registros neste concurso.</p>` : ""}`,
-    `<button class="btn ghost" id="rsF">Fechar</button>${id !== concAtual() ? `<button class="btn primary" data-act="conc-abrir" data-id="${id}">Abrir este concurso</button>` : `<button class="btn ghost" data-act="conc-dados" data-id="${id}">${ic("edit")}${c.arquivadoEm ? "Editar resultado" : "Editar dados"}</button>`}`);
+    `<button class="btn ghost" id="rsF">Fechar</button>${id !== concAtual() ? `<button class="btn primary" data-act="conc-abrir" data-id="${id}">Abrir este concurso</button>` : `<button class="btn ghost" data-act="conc-dados" data-id="${id}">${ic("edit")}Editar dados</button>`}<button class="btn ${c.arquivadoEm ? "ghost" : "primary"}" data-act="conc-fechar" data-id="${id}">${ic("trophy")}${c.arquivadoEm ? "Editar resultado" : "Fechar concurso"}</button>`);
   $("#rsF").onclick = closeDrawer;
 }
 
@@ -1604,19 +1689,23 @@ function vTodos() {
     const ss = sessions();
     return { c, o: overall(), cw: currentWeek(), hoje: soma(ss.filter(s => s.data === t)), semana: soma(ss.filter(s => s.data >= seg && s.data <= dom)), meta: metaDoDia(t), rev: revDue(c.id), errAb: errors().filter(e => e.status !== "corrigido").length };
   }));
-  const tot = k => D.reduce((a, d) => a + d[k], 0), revN = D.reduce((a, d) => a + d.rev.n, 0), revA = D.reduce((a, d) => a + d.rev.atras, 0);
+  // somas sem repetir o que vale para mais de um concurso
+  const T = comConcurso(TODOS, () => { const ss = sessions(); return { o: overall(), hoje: soma(ss.filter(s => s.data === t)), semana: soma(ss.filter(s => s.data >= seg && s.data <= dom)), meta: metaDoDia(t) }; });
+  const vivas = new Map(); D.forEach(d => comConcurso(d.c.id, () => reviews().filter(r => r.status !== "concluida" && r.prevista && r.prevista <= t).forEach(r => vivas.set(r.id, r))));
+  const tot = k => T[k], revN = vivas.size, revA = [...vivas.values()].filter(r => r.prevista < t).length;
   const kpi = (l, v, sub) => `<div class="kpi"><label>${l}</label><b class="num">${v}</b><small>${sub}</small></div>`;
   const linha = (l, v) => `<div class="tc-l"><span>${l}</span><b>${v}</b></div>`;
   const card = d => { const on = d.c.id === atual, o = d.o;
     return `<div class="card tc-card${on ? " on" : ""}"><div class="card-h"><div><span class="eyebrow">${on ? "Aberto agora" : "Em andamento"}</span><h2>${esc(d.c.nome)}</h2><p>${d.cw ? esc(d.cw.nome) + (d.cw.inicio ? ` · ${fmtD(d.cw.inicio)}–${fmtD(d.cw.fim)}` : "") : "Nenhuma semana cadastrada"}${d.c.dataProva ? ` · prova em ${fmtDY(d.c.dataProva)}` : ""}</p></div>${on ? `<span class="chip ok">Aberto</span>` : `<button class="btn sm primary" data-act="conc-abrir" data-id="${d.c.id}">Abrir</button>`}</div>
       <div class="tc-plano"><div class="tc-l"><span>Plano</span><b>${Math.round(o.pct)}% · ${o.done}/${o.total}</b></div>${bar(o.pct)}</div>
-      <div class="tc-ls">${linha("Hoje", `${hm(d.hoje)}${d.meta ? ` de ${hm(d.meta)}` : ""}`)}${linha("Nesta semana", hm(d.semana))}${linha("Acertos", fmtPct(o.acc))}${linha("Revisões", d.rev.n ? `<span class="chip pink">${revTxt(d.rev)}</span>` : "em dia")}${linha("Erros sem correção", d.errAb)}</div></div>`; };
+      <div class="tc-ls">${linha("Hoje", `${hm(d.hoje)}${d.meta ? ` de ${hm(d.meta)}` : ""}`)}${linha("Nesta semana", hm(d.semana))}${linha("Acertos", fmtPct(o.acc))}${linha("Revisões", d.rev.n ? `<span class="chip pink">${revTxt(d.rev)}</span>` : "em dia")}${linha("Erros sem correção", d.errAb)}</div>${jaPassou(d.c) ? `<button class="btn sm primary" style="margin-top:12px" data-act="conc-fechar" data-id="${d.c.id}">${ic("trophy")}Fechar e lançar acertos</button>` : ""}</div>`; };
   const maxS = Math.max(...D.map(d => d.semana), 1);
-  return `<div class="page-h"><div><span class="eyebrow">Todos os concursos</span><h1>Seus concursos lado a lado</h1><p>Cada concurso continua com os próprios dados. Aqui você vê os ativos juntos e soma o tempo de estudo de todos.</p></div><div class="row"><button class="btn ghost" data-act="concursos">${ic("swap")}Gerenciar concursos</button><button class="btn primary" data-act="conc-novo">${ic("plus")}Novo concurso</button></div></div>
-    <div class="kpis home2">${kpi("Estudado hoje", hm(tot("hoje")), tot("meta") ? `de ${hm(tot("meta"))} somando as metas` : "somando todos os concursos")}${kpi("Nesta semana", hm(tot("semana")), `${fmtD(seg)} a ${fmtD(dom)}, todos os concursos`)}${kpi("Revisões para hoje", revN, revA ? `${revA} atrasada${revA === 1 ? "" : "s"}` : "nenhuma atrasada")}${kpi("Concursos ativos", ativos.length, arq.length ? `+ ${arq.length} arquivado${arq.length === 1 ? "" : "s"}` : "nenhum arquivado")}</div>
-    ${D.length ? `<div class="grid g2">${D.map(card).join("")}</div>` : `<div class="card">${empty("trophy", "Nenhum concurso em andamento", "Todos os seus concursos estão arquivados. Crie um novo para começar.", `<button class="btn primary" data-act="conc-novo">${ic("plus")}Novo concurso</button>`)}</div>`}
+  return `<div class="page-h"><div><span class="eyebrow">Todos os concursos</span><h1>Seus concursos lado a lado</h1><p>Cada concurso continua com os próprios dados. Aqui você vê os ativos juntos. Um conteúdo que cai em mais de um aparece em cada um, mas entra uma vez só nos totais.</p></div><div class="row"><button class="btn ghost" data-act="concursos">${ic("swap")}Gerenciar concursos</button><button class="btn primary" data-act="conc-novo">${ic("plus")}Novo concurso</button></div></div>
+    <div class="kpis home2">${kpi("Total estudado", hm(T.o.min), "desde o primeiro concurso")}${kpi("Questões feitas", T.o.qr.toLocaleString("pt-BR"), `${T.o.qc.toLocaleString("pt-BR")} corretas`)}${kpi("Acertos", fmtPct(T.o.acc), "em todos os concursos")}${kpi("Conteúdos concluídos", T.o.done, `de ${T.o.total}`)}</div>
+    <div class="kpis home2">${kpi("Estudado hoje", hm(tot("hoje")), tot("meta") ? `de ${hm(tot("meta"))} da meta geral` : "somando todos os concursos")}${kpi("Nesta semana", hm(tot("semana")), `${fmtD(seg)} a ${fmtD(dom)}, todos os concursos`)}${kpi("Revisões para hoje", revN, revA ? `${revA} atrasada${revA === 1 ? "" : "s"}` : "nenhuma atrasada")}${kpi("Concursos ativos", ativos.length, arq.length ? `+ ${arq.length} encerrado${arq.length === 1 ? "" : "s"}` : "nenhum encerrado")}</div>
+    ${D.length ? `<div class="grid g2">${D.map(card).join("")}</div>` : `<div class="card">${empty("trophy", "Nenhum concurso em andamento", "Todos os seus concursos estão encerrados. Crie um novo para começar.", `<button class="btn primary" data-act="conc-novo">${ic("plus")}Novo concurso</button>`)}</div>`}
     ${D.length > 1 ? `<div class="card"><div class="card-h"><h2>Horas nesta semana por concurso</h2><p>${fmtD(seg)} a ${fmtD(dom)}</p></div>${hbars(D.map(d => ({ l: d.c.nome, p: d.semana / maxS * 100, v: hm(d.semana) })))}</div>` : ""}
-    ${arq.length ? `<div class="card"><div class="card-h"><h2>Arquivados</h2><p>Guardados para consulta</p></div><div class="list">${arq.map(c => `<div class="conc-li arq"><span class="conc-ic">${ic("box")}</span><div class="conc-txt"><b>${esc(c.nome)}</b><small>Arquivado em ${fmtDY(c.arquivadoEm)}${c.resultado ? ` · ${esc(c.resultado)}` : ""}</small></div><div class="row conc-acts"><button class="btn sm ghost" data-act="conc-resumo" data-id="${c.id}">Resumo</button><button class="btn sm ghost" data-act="conc-abrir" data-id="${c.id}">Abrir</button></div></div>`).join("")}</div></div>` : ""}`;
+    ${arq.length ? `<div class="card"><div class="card-h"><h2>Encerrados</h2><p>Guardados para consulta</p></div><div class="list">${arq.map(c => `<div class="conc-li arq"><span class="conc-ic">${ic("box")}</span><div class="conc-txt"><b>${esc(c.nome)}</b><small>Encerrado em ${fmtDY(c.arquivadoEm)}${provaTxt(c) ? ` · prova: ${provaTxt(c)}` : ""}${c.resultado ? ` · ${esc(c.resultado)}` : ""}</small></div><div class="row conc-acts"><button class="btn sm ghost" data-act="conc-resumo" data-id="${c.id}">Resumo</button><button class="btn sm ghost" data-act="conc-abrir" data-id="${c.id}">Abrir</button></div></div>`).join("")}</div></div>` : ""}`;
 }
 
 /* ---------- Visão geral ---------- */
@@ -2153,7 +2242,8 @@ const faixaBar = fx => { const t = fx.reduce((a, x) => a + x.n, 0) || 1; return 
   <ul class="fx-leg">${fx.map(x => `<li><i style="background:${x.cor}"></i><span>${x.l}</span><b class="num">${x.n}</b><em class="num">${Math.round(x.n / t * 100)}%</em></li>`).join("")}</ul>`; };
 const discBars = discs => discs.map(d => `<div class="hb acc"><span class="lbl" title="${esc(d.d)}">${esc(d.d)}<small>${d.qc}/${d.qr} questões</small></span>${barCor(d.acc, accCor(d.acc))}<span class="v"><span class="chip ${accCls(d.acc)}">${fmtPct(d.acc)}</span></span></div>`).join("");
 function vDesempenho() {
-  const head = `<div class="page-h"><div><span class="eyebrow">Desempenho por disciplina</span><h1>Questões e acertos</h1><p>Percentual de acertos = corretas ÷ resolvidas × 100. Não se confunde com o percentual de conclusão do cronograma.</p></div>`;
+  if (somaTudo()) return vDesempTodos();
+  const head = `<div class="page-h"><div><span class="eyebrow">Desempenho por disciplina</span><h1>Questões e acertos</h1><p>Percentual de acertos = corretas ÷ resolvidas × 100. Não se confunde com o percentual de conclusão do cronograma.</p>${multi() ? `<div style="margin-top:10px">${escopoSeg()}</div>` : ""}</div>`;
   if (!contents().some(c => +c.qResolvidas > 0)) return head + `</div><div class="card">${empty("perf", "Sem questões registradas", "Abra um conteúdo e informe quantas questões resolveu e quantas acertou. O desempenho aparece aqui por disciplina e assunto.")}</div>`;
   const D = desempDados(pf), { tot, rows, discs, semanas } = D, wSel = pf.week && get(pf.week);
   const filt = `<div class="filters"><select id="pfWeek" aria-label="Semana">${opts(weeks().map(w => [w.id, w.nome]), pf.week, "Todas as semanas")}</select><select id="pfDisc" aria-label="Disciplina">${opts(disciplinas(), pf.disc, "Todas as disciplinas")}</select><input id="pfQ" placeholder="Buscar assunto" value="${esc(pf.q)}" aria-label="Buscar assunto">${pf.week || pf.disc || pf.q ? `<button class="btn sm ghost" data-act="pf-limpa">${ic("x")}Limpar filtros</button>` : ""}</div>`;
@@ -2165,7 +2255,7 @@ function vDesempenho() {
       ${k("q", "Questões resolvidas", tot.qr, `${rows.length} assunto${rows.length === 1 ? "" : "s"} · ${escopo}`)}
       ${k("check", "Corretas", tot.qc, `${tot.qr - tot.qc} erradas`)}
       ${k("flag", "Abaixo de 70%", D.att.length, D.att.length ? `assunto${D.att.length === 1 ? "" : "s"} para reforçar` : "nenhum assunto")}</div>
-    ${areasCard(rows)}
+    ${concAtual() === PRINCIPAL ? areasCard(rows) : ""}
     <div class="grid g2">
       <div class="card"><div class="card-h"><div><h2>Acertos por disciplina</h2><p>da menor para a maior</p></div></div><div class="hbs">${discBars(discs)}</div></div>
       <div class="card"><div class="card-h"><div><h2>Faixas de acerto</h2><p>quantos assuntos em cada faixa</p></div></div>${faixaBar(D.faixas)}</div>
@@ -2257,7 +2347,57 @@ function hoursPie(w) {
       <ul class="pie-leg">${rows.map(x => `<li><i style="background:${color(x)}"></i><span>${esc(name(x))}${x.plan ? `<small>de ${hm(x.plan)} previstas</small>` : ""}</span><b class="num">${hm(x.done)}</b><em class="num">${Math.round(x.done / tot * 100)}%</em></li>`).join("")}</ul></div>`
       : `<p class="muted small">Registre blocos de estudo (botão “Novo bloco”) para ver como o tempo se divide entre as disciplinas.</p>`}</div>`;
 }
+/* ---------- Horas e Desempenho somando todos os concursos ---------- */
+let escopo = "este", hPer = "tudo"; // escopo: este | todos
+try { escopo = localStorage.getItem("central-estudos-escopo") || "este"; } catch (e) { }
+const somaTudo = () => escopo === "todos" && multi();
+const escopoSeg = () => multi() ? `<div class="seg" role="group" aria-label="Quais concursos somar"><button data-act="escopo" data-v="este" aria-pressed="${!somaTudo()}">Este concurso</button><button data-act="escopo" data-v="todos" aria-pressed="${somaTudo()}">Todos somados</button></div>` : "";
+const segDe = d => addDays(d, -((new Date(d + "T12:00:00").getDay() + 6) % 7));
+const NOTA_SOMA = `<p class="muted small">Conteúdo que cai em mais de um concurso conta em cada um deles, mas entra uma vez só no total. Por isso a soma das linhas pode passar do total.</p>`;
+const nomeCurto = c => c.nome.split(" · ")[0];
+const PERIODOS = [["tudo", "Todo o período"], ["semana", "Esta semana"], ["mes", "Este mês"], ["30", "Últimos 30 dias"]];
+function noPeriodo() { const t = TODAY(), de = { tudo: "", semana: segDe(t), mes: t.slice(0, 8) + "01", 30: addDays(t, -29) }[hPer] || ""; return s => !de || (s.data >= de && s.data <= t); }
+function vHorasTodos() {
+  const t = TODAY(), soma = l => l.reduce((a, s) => a + sessionMin(s), 0), dentro = noPeriodo(), tm = timer();
+  const T = comConcurso(TODOS, () => { const ss = sessions(), m = new Map(), dias = new Set();
+    ss.filter(dentro).forEach(s => { const c = get(s.contentId), d = (c && c.disciplina) || s.disciplina || "Sem conteúdo vinculado"; m.set(d, (m.get(d) || 0) + sessionMin(s)); dias.add(s.data); });
+    const seg = segDe(t), sems = [...new Set(ss.filter(s => s.data).map(s => segDe(s.data)))].sort().slice(-12);
+    return { o: overall(), per: soma(ss.filter(dentro)), hoje: soma(ss.filter(s => s.data === t)), sem: soma(ss.filter(s => s.data >= seg && s.data <= t)), dias: dias.size, discs: [...m].filter(x => x[1]).sort((a, b) => b[1] - a[1]), sems: sems.map(x => [x, soma(ss.filter(s => s.data && segDe(s.data) === x))]), dia: ss.filter(s => s.data === hDay) }; });
+  const C = concursos().map(c => comConcurso(c.id, () => ({ c, min: soma(sessions().filter(dentro)), o: overall() }))), max = Math.max(1, ...C.map(x => x.min));
+  const nomes = s => concsDe(s).map(id => nomeCurto(concurso(id) || { nome: "—" })).join(" · ");
+  const per = `<select id="hPer" class="inp" aria-label="Período" style="width:auto;min-height:36px;padding:4px 10px">${opts(PERIODOS, hPer)}</select>`;
+  const k = (l, v, sub, cls = "") => `<div class="kpi ${cls}"><label>${l}</label><b class="num">${v}</b><small>${sub}</small></div>`;
+  return `<div class="page-h"><div><span class="eyebrow">Horas líquidas</span><h1>Tempo somado</h1><p>O tempo e as questões de todos os seus concursos juntos, inclusive os encerrados.</p></div>
+    <div class="row">${escopoSeg()}<div class="seg" role="group" aria-label="Visualização"><button data-act="hview" data-v="lista" aria-pressed="${hView === "lista"}">Lista</button><button data-act="hview" data-v="graficos" aria-pressed="${hView === "graficos"}">Gráficos</button></div>${per}</div></div>
+    ${tm ? timerCard(tm) : ""}
+    <div class="kpis horas">${k("Total estudado · " + PERIODOS.find(p => p[0] === hPer)[1].toLowerCase(), hm(T.per), `${T.dias} dia${T.dias === 1 ? "" : "s"} de estudo${T.dias ? ` · média de ${hm(T.per / T.dias)} por dia` : ""}`, "lead")}
+      ${k("Hoje", hm(T.hoje), "todos os concursos")}${k("Nesta semana", hm(T.sem), "de segunda até hoje")}${k("Questões feitas", T.o.qr.toLocaleString("pt-BR"), `${T.o.qc.toLocaleString("pt-BR")} corretas · ${fmtPct(T.o.acc)} · desde o início`)}</div>
+    ${hView === "graficos" ? `<div class="grid g2"><div class="card"><div class="card-h"><div><h2>Horas por semana</h2><p>${T.sems.length === 12 ? "últimas 12 semanas com estudo" : "semanas com estudo"} · início da semana</p></div></div>${T.sems.length ? barChart(T.sems.map(x => fmtD(x[0])), T.sems.map(x => x[1] / 60), { fmt: v => Math.round(v) + "h" }) : `<p class="muted small">Nenhuma hora registrada ainda.</p>`}</div>
+      <div class="card"><div class="card-h"><div><h2>Horas por concurso</h2><p>no período escolhido</p></div></div>${hbars(C.map(x => ({ l: x.c.nome, p: x.min / max * 100, v: hm(x.min) })))}${NOTA_SOMA}</div></div>
+      ${donutCard(T.discs.map(([d, done], i) => ({ d, done, i })), T.per)}`
+    : `<div class="card"><div class="card-h"><div><h2>Por concurso</h2><p>horas no período escolhido; questões desde o início</p></div></div><div class="tbl-wrap"><table><thead><tr><th>Concurso</th><th class="n">Horas</th><th class="n">Questões</th><th class="n">Acertos</th></tr></thead><tbody>${C.map(x => `<tr><td>${esc(x.c.nome)}${x.c.arquivadoEm ? ` <span class="chip">encerrado</span>` : ""}</td><td class="n"><b>${hm(x.min)}</b></td><td class="n">${x.o.qr.toLocaleString("pt-BR")}</td><td class="n">${fmtPct(x.o.acc)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="n"><b>${hm(T.per)}</b></td><td class="n"><b>${T.o.qr.toLocaleString("pt-BR")}</b></td><td class="n"><b>${fmtPct(T.o.acc)}</b></td></tr></tbody></table></div>${NOTA_SOMA}</div>
+      <div class="card"><div class="card-h"><div><h2>Blocos do dia</h2><p>${hm(soma(T.dia))} em ${fmtDY(hDay)}</p></div><input type="date" class="inp" id="hDay" value="${hDay}" style="width:auto" aria-label="Dia"></div>${T.dia.length ? `<div class="tbl-wrap"><table><thead><tr><th>Horário</th><th>Assunto</th><th class="n">Líquido</th></tr></thead><tbody>${T.dia.map(s => { const c = get(s.contentId); return `<tr><td class="num">${s.inicio && s.fim ? s.inicio + "–" + s.fim : "manual"}</td><td>${esc(c ? c.assunto : s.disciplina || "—")}<small class="muted" style="display:block">${esc(nomes(s))}</small></td><td class="n"><b>${hm(sessionMin(s))}</b></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="muted small">Nenhum bloco neste dia.</p>`}</div>`}`;
+}
+function donutCard(rows, tot) {
+  const R = 70, L = 2 * Math.PI * R, gap = rows.length > 1 ? 2 : 0; let acc = 0;
+  const arcs = rows.map(x => { const len = L * x.done / tot, a = `<circle cx="100" cy="100" r="${R}" stroke="${corSerie(x.i)}" stroke-dasharray="${Math.max(0.5, len - gap)} ${L}" stroke-dashoffset="${-(acc + gap / 2)}"><title>${esc(x.d)}: ${hm(x.done)}</title></circle>`; acc += len; return a; }).join("");
+  return `<div class="card"><div class="card-h"><div><h2>Tempo por disciplina</h2><p>somando todos os concursos, no período escolhido</p></div></div>${tot ? `<div class="time-pie"><svg class="donut" viewBox="0 0 200 200" role="img" aria-label="Tempo total: ${hm(tot)}"><g transform="rotate(-90 100 100)">${arcs}</g><text x="100" y="104" text-anchor="middle" class="donut-v">${hm(tot)}</text><text x="100" y="124" text-anchor="middle" class="donut-l">realizadas</text></svg>
+    <ul class="pie-leg">${rows.map(x => `<li><i style="background:${corSerie(x.i)}"></i><span>${esc(x.d)}</span><b class="num">${hm(x.done)}</b><em class="num">${Math.round(x.done / tot * 100)}%</em></li>`).join("")}</ul></div>` : `<p class="muted small">Nenhuma hora registrada neste período.</p>`}</div>`;
+}
+function vDesempTodos() {
+  const D = comConcurso(TODOS, () => desempDados({})), k = (i, l, v, sub) => `<div class="kpi ic"><span class="ico">${ic(i)}</span><div><label>${l}</label><b class="num">${v}</b><small>${sub}</small></div></div>`;
+  const C = concursos().map(c => { const o = comConcurso(c.id, overall); return { d: nomeCurto(c), qr: o.qr, qc: o.qc, acc: o.acc, c }; }), provas = C.filter(x => provaTxt(x.c));
+  const m = new Map(); D.rows.forEach(x => { const d = x.c.concluidaEm || x.c.prevista; if (!d) return; const w = segDe(d), y = m.get(w) || m.set(w, { qr: 0, qc: 0 }).get(w); y.qr += x.qr; y.qc += x.qc; });
+  const sems = [...m].sort((a, b) => a[0].localeCompare(b[0])).slice(-12);
+  return `<div class="page-h"><div><span class="eyebrow">Desempenho por disciplina</span><h1>Questões somadas</h1><p>As questões de todos os seus concursos juntas, inclusive os encerrados. As questões da prova não entram na soma.</p></div><div class="row">${escopoSeg()}</div></div>
+    <div class="kpis home2 desemp">${k("q", "Questões feitas", D.tot.qr.toLocaleString("pt-BR"), `${D.rows.length} assunto${D.rows.length === 1 ? "" : "s"}`)}${k("check", "Corretas", D.tot.qc.toLocaleString("pt-BR"), `${(D.tot.qr - D.tot.qc).toLocaleString("pt-BR")} erradas`)}${k("perf", "Acertos", fmtPct(D.tot.acc), "corretas ÷ resolvidas")}${k("flag", "Abaixo de 70%", D.att.length, "assuntos para reforçar")}</div>
+    <div class="grid g2"><div class="card"><div class="card-h"><div><h2>Por concurso</h2><p>questões feitas nos estudos</p></div></div><div class="hbs">${discBars(C)}</div>${NOTA_SOMA}</div>
+      <div class="card"><div class="card-h"><div><h2>Questões por semana</h2><p>pela data de conclusão do conteúdo</p></div></div>${sems.length ? barChart(sems.map(x => fmtD(x[0])), sems.map(x => x[1].qr), { fmt: v => Math.round(v) }) : `<p class="muted small">Sem questões lançadas ainda.</p>`}</div>
+      <div class="card"><div class="card-h"><div><h2>Acertos por disciplina</h2><p>da menor para a maior</p></div></div><div class="hbs">${discBars(D.discs) || `<p class="muted small">Sem questões lançadas ainda.</p>`}</div></div>
+      <div class="card"><div class="card-h"><div><h2>Nas provas</h2><p>resultado dos concursos encerrados</p></div></div>${provas.length ? `<div class="hbs">${discBars(provas.map(x => ({ d: x.d, qr: +x.c.prova.total, qc: +x.c.prova.acertos, acc: pct1(+x.c.prova.acertos, +x.c.prova.total) })))}</div>` : `<p class="muted small">Ao fechar um concurso, os acertos da prova aparecem aqui.</p>`}</div></div>`;
+}
 function vHoras() {
+  if (somaTudo()) return vHorasTodos();
   const st = settings(); const meta = metaDoDia(hDay), fds = isFds(hDay);
   const day = sessions().filter(s => s.data === hDay);
   const tot = day.reduce((a, s) => a + sessionMin(s), 0);
@@ -2266,12 +2406,12 @@ function vHoras() {
   const last7 = [...Array(7)].map((_, i) => addDays(hDay, i - 6));
   const tm = timer();
   return `<div class="page-h"><div><span class="eyebrow">Horas líquidas</span><h1>Controle de tempo</h1><p>Cada bloco desconta pausas e, se marcado, o almoço de ${st.almocoMin} min. Quem registra o almoço como pausa não marca o desconto, para não contar duas vezes.</p></div>
-    <div class="row"><div class="seg" role="group" aria-label="Visualização"><button data-act="hview" data-v="lista" aria-pressed="${hView === "lista"}">Lista</button><button data-act="hview" data-v="graficos" aria-pressed="${hView === "graficos"}">Gráficos</button></div><input type="date" class="inp" id="hDay" value="${hDay}" style="width:auto"><button class="btn ${tm ? "primary" : "ghost"}" data-act="new-session">${ic("plus")}Novo bloco</button>${tm ? "" : `<button class="btn primary" data-act="timer-new">${ic("play")}Iniciar estudo</button>`}</div></div>
+    <div class="row">${escopoSeg()}<div class="seg" role="group" aria-label="Visualização"><button data-act="hview" data-v="lista" aria-pressed="${hView === "lista"}">Lista</button><button data-act="hview" data-v="graficos" aria-pressed="${hView === "graficos"}">Gráficos</button></div><input type="date" class="inp" id="hDay" value="${hDay}" style="width:auto"><button class="btn ${tm ? "primary" : "ghost"}" data-act="new-session">${ic("plus")}Novo bloco</button>${tm ? "" : `<button class="btn primary" data-act="timer-new">${ic("play")}Iniciar estudo</button>`}</div></div>
     ${tm ? timerCard(tm) : ""}
-    <div class="kpis horas"><div class="kpi lead"><label>Realizado em ${fmtDY(hDay)} · ${fds ? "fim de semana" : "dia útil"}</label><b class="num">${hm(tot)}</b><small>${meta ? `meta do ${fds ? "fim de semana" : "dia útil"} ${hm(meta)}` : "fim de semana sem meta"}${tm && hDay === TODAY() ? ` · +<span data-tmh>${hm(tLiq(tm) / 60000)}</span> no timer` : ""}</small>${bar(meta ? tot / meta * 100 : 0)}</div>
+    <div class="kpis horas"><div class="kpi lead"><label>Realizado em ${fmtDY(hDay)} · ${fds ? "fim de semana" : "dia útil"}</label><b class="num">${hm(tot)}</b><small>${meta ? `meta do ${fds ? "fim de semana" : "dia útil"} ${hm(meta)}` : fds ? "fim de semana sem meta" : "sem estudo previsto neste dia"}${tm && hDay === TODAY() ? ` · +<span data-tmh>${hm(tLiq(tm) / 60000)}</span> no timer` : ""}</small>${bar(meta ? tot / meta * 100 : 0)}</div>
       <div class="kpi"><label>Saldo do dia</label>${meta ? `<b class="num" style="color:${tot - meta >= 0 ? "var(--ok)" : "var(--bad)"}">${hm(tot - meta)}</b><small>${tot >= meta ? "meta batida" : "para a meta"}</small>` : `<b class="num" style="color:var(--ok)">+${hm(tot)}</b><small>sem meta hoje · tudo é extra</small>`}</div>
       <div class="kpi"><label>Total da semana</label><b class="num">${wTot == null ? "—" : hm(wTot)}</b><small>${w ? esc(w.nome) + (w.metaHoras ? ` · meta ${fmtH(+w.metaHoras)} · ${Math.round(wTot / (w.metaHoras * 60) * 100)}%` : "") : "data fora das semanas"}</small></div>
-      <div class="kpi"><label>Metas por dia</label><div class="goal-pair"><div><b class="num">${hm(+st.metaDiaria || 0)}</b><small>dia útil</small></div><div><b class="num">${hm(+st.metaFds || 0)}</b><small>fim de semana</small></div></div><small>${w ? `meta da semana ${w.metaHoras ? fmtH(+w.metaHoras) : "não definida"}` : ""}</small><small><button class="btn sm ghost" data-act="hours-config" ${w ? `data-week="${w.id}"` : ""} style="margin-top:4px">Ajustar metas</button></small></div></div>
+      <div class="kpi"><label>Metas por dia</label>${st.metaPlano ? `<b class="num">Pelo plano</b><small>tempo previsto deste concurso em cada dia</small>` : `<div class="goal-pair"><div><b class="num">${hm(+st.metaDiaria || 0)}</b><small>dia útil</small></div><div><b class="num">${hm(+st.metaFds || 0)}</b><small>fim de semana</small></div></div>`}<small>${w ? `meta da semana ${w.metaHoras ? fmtH(+w.metaHoras) : "não definida"}` : ""}</small><small><button class="btn sm ghost" data-act="hours-config" ${w ? `data-week="${w.id}"` : ""} style="margin-top:4px">Ajustar metas</button></small></div></div>
     ${weekSplit(w)}
     ${hView === "graficos" ? hoursPie(hWeek === "plano" ? null : get(hWeek) || w) : `<div class="grid g2"><div class="card"><div class="card-h"><h2>Blocos do dia</h2></div>
       ${day.length ? `<div class="tbl-wrap"><table><thead><tr><th>Horário</th><th>Assunto</th><th class="n">Pausas</th><th class="n">Líquido</th><th></th></tr></thead><tbody>${day.map(s => { const c = get(s.contentId); return `<tr><td class="num">${s.inicio && s.fim ? s.inicio + "–" + s.fim : "manual"}${s.almoco ? ' <span class="chip">almoço</span>' : ""}</td><td>${esc(c ? c.assunto : s.disciplina || "—")}</td><td class="n">${s.pausasMin || 0}m</td><td class="n"><b>${hm(sessionMin(s))}</b></td><td><button class="icon-btn" data-act="edit-session" data-id="${s.id}" aria-label="Editar">${ic("edit")}</button></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="muted small">Nenhum bloco neste dia. Registre início e término do estudo.</p>`}</div>
@@ -2447,7 +2587,7 @@ function timerCard(t) {
     <div class="row"><button class="btn ghost" data-act="timer-switch">${ic("swap")}Trocar matéria</button><button class="btn ghost" data-act="${p ? "timer-resume" : "timer-pause"}">${ic(p ? "play" : "pause")}${p ? "Retomar" : "Pausar"}</button><button class="btn primary" data-act="timer-stop">${ic("stop")}Encerrar e salvar</button></div></div>`;
 }
 async function timerStart(disciplina, contentId) {
-  await put({ id: uid("tm"), kind: "timer", inicio: new Date().toISOString(), pausadoMs: 0, pausaDesde: null, disciplina, contentId: contentId || null });
+  await put({ id: uid("tm"), kind: "timer", inicio: new Date().toISOString(), pausadoMs: 0, pausaDesde: null, disciplina, contentId: contentId || null, concurso: concAtual() });
   render();
 }
 async function timerPause() { const t = timer(); if (t && !t.pausaDesde) { await put(Object.assign({}, t, { pausaDesde: new Date().toISOString() })); render(); } }
@@ -2462,6 +2602,7 @@ async function timerSave(t, troca) {
   }
   const ini = new Date(Math.round(Date.parse(t.inicio) / 60000) * 60000), fim = new Date(Math.round((t.pausaDesde ? Date.parse(t.pausaDesde) : Date.now()) / 60000) * 60000);
   const rec = { id: uid("ss"), kind: "session", data: iso(ini), inicio: hhmm(ini), fim: hhmm(fim), pausasMin: Math.round((+t.pausadoMs || 0) / 60000), almoco: false, contentId: t.contentId || null, disciplina: t.disciplina || "", minutosManuais: null, origem: "timer" };
+  if (t.concurso) rec.concurso = t.concurso; // o bloco é do concurso em que o timer começou
   if (fim - ini >= 864e5) rec.minutosManuais = liq; // mais de 24h: o horário sozinho não dá conta
   await put(rec); await del(t.id);
   if (troca) return rec;
@@ -2568,7 +2709,7 @@ function goalsForm(wid) {
     if (w0 && manual && ($("#mg-w").value === "" || +$("#mg-w").value < 0)) { toast("Informe a meta da semana"); return; }
     const f = form($("#goalForm")), ch = plan();
     await put(Object.assign({}, get("settings") || {}, { id: "settings", kind: "settings", almocoMin: +f.almocoMin || 0, almocoPadrao: f.almocoPadrao }));
-    await salvaMetasConc({ metaDiaria: Math.round(+dv * 60), metaFds: Math.round(+fv * 60) });
+    await salvaMetasConc({ metaDiaria: Math.round(+dv * 60), metaFds: Math.round(+fv * 60), metaPlano: false });
     for (const x of ch) await put(Object.assign({}, get(x.w.id), { metaHoras: x.para, metaFds: x.fds }));
     closeDrawer(); toast("Metas salvas" + (ch.length ? ` · ${ch.length} semana${ch.length === 1 ? "" : "s"} atualizada${ch.length === 1 ? "" : "s"}` : "")); render();
   };
@@ -3029,7 +3170,8 @@ function contentForm(c = {}, ctx = {}) {
   if (!isNew) {
     $("#cDel").onclick = async () => {
       const linked = mats.length + ss.length + ers.length;
-      if (await confirmBox("Excluir este conteúdo?", linked ? `Ele tem ${mats.length} materiais, ${ss.length} blocos de tempo e ${ers.length} erros. Materiais e blocos serão desvinculados e mantidos como registros soltos; os erros continuam no caderno.` : "O conteúdo sai do cronograma.")) {
+      const outros = concsDoc(c).filter(x => x !== concAtual()).map(x => (concurso(x) || {}).nome).filter(Boolean);
+      if (await confirmBox("Excluir este conteúdo?", (outros.length ? `Ele também sai de: ${outros.join(", ")}. ` : "") + (linked ? `Ele tem ${mats.length} materiais, ${ss.length} blocos de tempo e ${ers.length} erros. Materiais e blocos serão desvinculados e mantidos como registros soltos; os erros continuam no caderno.` : "O conteúdo sai do cronograma."))) {
         for (const m of mats) await put(Object.assign({}, m, { contentId: null }));
         for (const s of ss) await put(Object.assign({}, s, { contentId: null, disciplina: c.disciplina }));
         for (const e of ers) await put(Object.assign({}, e, { contentId: null }));
@@ -3458,6 +3600,7 @@ function bindView() {
   on("#sfFonte", "change", e => { sf.fonte = e.target.value; render(); });
   on("#sfQtd", "change", e => { sf.qtd = e.target.value; render(); });
   on("#hDay", "change", e => { hDay = e.target.value || TODAY(); render(); });
+  on("#hPer", "change", e => { hPer = e.target.value; render(); });
   on("#hWeek", "change", e => { hWeek = e.target.value; render(); });
 }
 // num concurso arquivado (só leitura): ações que alteram registros ficam bloqueadas; formulários abrem só para consulta
@@ -3470,13 +3613,13 @@ document.addEventListener("click", async e => {
   if (travado() && ARQ_LEITURA.has(act)) roProxima = true; // abre o formulário só para consulta
   switch (act) {
     case "concursos": concursosView(); break;
-    case "conc-abrir": trocaConcurso(id); if (a.dataset.goRev) go("revisoes"); toast(concurso(id).arquivadoEm ? "Concurso arquivado aberto para consulta" : "Concurso aberto"); break;
+    case "conc-abrir": trocaConcurso(id); if (a.dataset.goRev) go("revisoes"); toast(concurso(id).arquivadoEm ? "Concurso encerrado aberto para consulta" : "Concurso aberto"); break;
     case "conc-novo": concForm("novo"); break;
-    case "conc-arquivar": concForm("arquivar", concurso()); break;
+    case "conc-fechar": fechaConcurso(id || concAtual()); break;
     case "conc-dados": concForm("dados", concurso(id)); break;
     case "conc-resumo": concResumo(id || concAtual()); break;
-    case "conc-desarquivar": { const c = concurso(); if (await confirmBox("Desarquivar este concurso?", `“${c.nome}” volta a ficar em andamento e pode ser editado normalmente.`, "Desarquivar", "primary")) { const d = Object.assign({}, c); delete d.arquivadoEm; await put(d); toast("Concurso desarquivado"); closeDrawer(); render(); } break; }
-    case "conc-editar": if (await confirmBox("Liberar a edição?", "Você vai poder alterar os registros deste concurso arquivado até voltar para só leitura ou trocar de concurso. Ele continua arquivado.", "Liberar edição", "primary")) { editaArquivado = concAtual(); toast("Edição liberada"); render(); } break;
+    case "conc-desarquivar": { const c = concurso(); if (await confirmBox("Reabrir este concurso?", `“${c.nome}” volta a ficar em andamento e pode ser editado normalmente. O resultado lançado continua salvo.`, "Reabrir", "primary")) { const d = Object.assign({}, c); delete d.arquivadoEm; delete d.numeros; await put(d); toast("Concurso reaberto"); closeDrawer(); render(); } break; }
+    case "conc-editar": if (await confirmBox("Liberar a edição?", "Você vai poder alterar os registros deste concurso encerrado até voltar para só leitura ou trocar de concurso. Ele continua encerrado.", "Liberar edição", "primary")) { editaArquivado = concAtual(); toast("Edição liberada"); render(); } break;
     case "conc-travar": editaArquivado = null; toast("Concurso de volta ao modo só leitura"); render(); break;
     case "toggle": e.preventDefault(); toggleContent(a); break;
     case "open-content": contentForm(get(id)); break;
@@ -3495,6 +3638,7 @@ document.addEventListener("click", async e => {
     case "new-reminder": reminderForm(); break;
     case "edit-reminder": reminderForm(get(id)); break;
     case "toggle-reminder": e.preventDefault(); toggleReminder(id); break;
+    case "escopo": escopo = a.dataset.v; try { localStorage.setItem("central-estudos-escopo", escopo); } catch (er) { } render(); break;
     case "hview": hView = a.dataset.v; try { localStorage.setItem("central-estudos-horas-visao", hView); } catch (er) { } render(); break;
     case "logout": closeDrawer(); await sb.auth.signOut({ scope: "local" }); cloudStop(); break;
     case "cloud-retry": cloudStart(S.user); break;
