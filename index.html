@@ -955,7 +955,7 @@ const tipoChip = r => `<span class="chip ${rTipo(r) === "erros" ? "bad" : "pink"
 
 /* ================= armazenamento ================= */
 const S = { docs: new Map(), mode: "loading", db: null, col: null, assets: null, downloads: null, ready: false };
-const all = k => { const c = COMPARTILHADO.has(k) ? null : concAtual(); return [...S.docs.values()].filter(d => d.kind === k && (!c || c === TODOS || concsDe(d).includes(c))).map(visao); };
+const all = k => { const c = COMPARTILHADO.has(k) ? null : concAtual(); return [...S.docs.values()].filter(d => d.kind === k && (!c || c === TODOS || (c === ATIVOS ? concsDe(d).some(x => ativosIds().has(x)) : concsDe(d).includes(c)))).map(visao); };
 const get = id => visao(S.docs.get(id));
 // um conteúdo que cai em vários concursos tem uma semana em cada um (campo "semanas"): aqui vale a do concurso aberto
 function visao(d) { const c = d && d.semanas ? concAtual() : null; return c && d.semanas[c] ? Object.assign({}, d, { weekId: d.semanas[c], _v: c }) : d; }
@@ -967,6 +967,14 @@ function visao(d) { const c = d && d.semanas ? concAtual() : null; return c && d
 const PRINCIPAL = "concurso-1";
 const COMPARTILHADO = new Set(["concurso", "settings", "material", "mindmap", "timer"]);
 const TODOS = "*"; // visão somada: cada registro entra uma única vez, mesmo que valha para vários concursos
+const ATIVOS = "+"; // os concursos em andamento juntos (sem os encerrados nem os que já tiveram a prova)
+let ativosCache = null;
+const ativosIds = () => { const t = TODAY(); if (!ativosCache || ativosCache.v !== docsVer || ativosCache.m !== S.docs || ativosCache.t !== t) ativosCache = { v: docsVer, m: S.docs, t, ids: new Set(concursos().filter(c => !c.arquivadoEm && !jaPassou(c)).map(c => c.id)) }; return ativosCache.ids; };
+// "juntos": a tela de Semanas e os formulários mostram os conteúdos de todos os concursos em andamento
+let verJuntos = true; try { verJuntos = localStorage.getItem("central-estudos-juntos") !== "0"; } catch (e) { }
+const podeJuntar = () => ativosIds().size > 1 && ativosIds().has(concAtual());
+const juntos = () => verJuntos && podeJuntar();
+const noEscopo = fn => juntos() ? comConcurso(ATIVOS, fn) : fn();
 const concDe = d => d.concurso || PRINCIPAL;
 const concsDoc = d => d.concursos && d.concursos.length ? d.concursos : [concDe(d)];
 // concursos de um registro. Conteúdo pode valer para vários (campo "concursos"); horas, erros e revisões ligados a ele
@@ -975,7 +983,8 @@ function concsDe(d) {
   let o = null;
   if (d.kind === "session" || d.kind === "error") o = d.contentId && S.docs.get(d.contentId);
   else if (d.kind === "review") { o = d; for (let i = 0; o && i < 8 && o.kind !== "content"; i++) o = S.docs.get(o.kind === "error" ? o.contentId : o.origemId); }
-  if (!o || o.kind !== "content" || !o.concursos) return concsDoc(d);
+  if (!o || o.kind !== "content") return concsDoc(d);
+  if (!o.concursos) return concsDoc(o);
   const dia = d.kind === "review" ? d.prevista : d.data;
   const l = o.concursos.filter(id => { const c = S.docs.get(id); return !(c && c.dataProva && dia && dia > c.dataProva); });
   return l.length ? l : o.concursos;
@@ -1000,7 +1009,7 @@ function concAtual() {
   if (CONC && l.some(c => c.id === CONC)) return CONC;
   return (l.find(c => !c.arquivadoEm) || l[0]).id;
 }
-const concurso = (id = concAtual()) => id === TODOS ? { id: TODOS, kind: "concurso", nome: "Todos os concursos" } : concursos().find(c => c.id === id);
+const concurso = (id = concAtual()) => id === TODOS || id === ATIVOS ? { id, kind: "concurso", nome: "Todos os concursos" } : concursos().find(c => c.id === id);
 const comConcurso = (id, fn) => { const ant = CONC_FORCA; CONC_FORCA = id; try { return fn(); } finally { CONC_FORCA = ant; } };
 const arqTravado = c => !!(c && c.arquivadoEm && editaArquivado !== c.id);
 const travado = () => arqTravado(concurso());
@@ -1019,6 +1028,7 @@ function lsSave() { try { localStorage.setItem(LS_KEY, JSON.stringify([...S.docs
 async function put(doc) {
   doc = JSON.parse(JSON.stringify(doc));
   if (doc._v) { doc.semanas[doc._v] = doc.weekId; doc.weekId = doc.semanas[concDe(doc)] || doc.weekId; delete doc._v; }
+  else if (doc.semanas && doc.semanas[concDe(doc)]) doc.semanas[concDe(doc)] = doc.weekId;
   if (!COMPARTILHADO.has(doc.kind)) {
     const cur = get(doc.id), c = cur ? concDe(cur) : (doc.concurso || concAtual());
     if (c === PRINCIPAL) delete doc.concurso; else doc.concurso = c;
@@ -1373,7 +1383,7 @@ const MENU = [[null, ["visao", "todos"]], ["Planejamento", ["crono", "semanas", 
 const navGroups = () => MENU.map(([t, ks]) => (t ? `<div class="nav-g">${t}</div>` : "") + navHTML(ks.filter(k => k !== "todos" || (S.ready && multi())).map(k => VIEWS.find(v => v[0] === k)))).join("");
 let route = "visao", selWeek = null;
 try { const h = location.hash.slice(1); if (VIEWS.some(v => v[0] === h) || h === "conta") route = h; } catch (e) { }
-function go(r, opt) { route = r; if (opt && opt.week) selWeek = opt.week; closeDrawer(); render(); window.scrollTo(0, 0); }
+function go(r, opt) { route = r; if (opt && opt.week) { selWeek = opt.week; const w = S.docs.get(opt.week); if (w && w.inicio) selCal = segDe(w.inicio === TODAY() || !(w.inicio <= TODAY() && TODAY() <= w.fim) ? w.inicio : TODAY()); } closeDrawer(); render(); window.scrollTo(0, 0); }
 function navHTML(list) {
   const due = { revisoes: reviews().filter(r => r.status !== "concluida" && r.prevista && r.prevista <= TODAY()).length, lembretes: remindersDue() };
   return list.map(([k, l, i]) => `<button data-go="${k}" ${route === k ? 'aria-current="page"' : ""}>${ic(i)}<span>${l}</span>${due[k] ? `<span class="count">${due[k]}</span>` : ""}</button>`).join("");
@@ -1406,7 +1416,7 @@ const HELP = {
   semanas: {
     serve: "É onde o estudo acontece. Cada semana tem sua página com os conteúdos de cada dia, horas, questões, materiais, erros e o fechamento.",
     fazer: ["Escolha a semana nas abas do topo. A semana atual já vem selecionada.", "Estude os conteúdos do dia e marque o check ao concluir. Agrupe “Por dia” ou “Por disciplina”.", "Abra cada conteúdo para lançar questões resolvidas e corretas, vincular materiais e anotar observações.", "Registre as horas e os erros do dia.", "No fim da semana, preencha o “Fechamento da semana” e clique em “Finalizar semana”."],
-    dica: "As questões lançadas dentro de cada conteúdo alimentam as abas Desempenho e Revisões.",
+    dica: "“Todos juntos” mostra os conteúdos de todos os concursos em andamento, dia a dia. As questões lançadas dentro de cada conteúdo alimentam as abas Desempenho e Revisões.",
   },
   erros: {
     serve: "Transforma cada erro em aprendizado. Anotar o motivo mostra se o problema é conteúdo, atenção, interpretação ou tempo, e cada caso pede uma correção diferente.",
@@ -1725,10 +1735,11 @@ function vVisao() {
   // próximos passos
   const cw = currentWeek();
   const nextC = contents().filter(c => c.status !== "concluido" && (c.weekId === (cw && cw.id) || (c.prevista && c.prevista <= t))).slice(0, 6);
+  const lim = addDays(segDe(t), 6), nextJ = juntos() ? comConcurso(ATIVOS, () => contents().filter(c => c.status !== "concluido" && c.prevista && c.prevista <= lim).sort((a, b) => a.prevista.localeCompare(b.prevista)).slice(0, 6).map(cItem)) : null;
   const revToday = reviews().filter(r => r.status !== "concluida" && r.prevista && r.prevista <= t);
   const steps = `<div class="grid g2">
-    <div class="card"><div class="card-h"><h2>Próximos passos</h2><p>${cw ? esc(cw.nome) : ""}</p></div>
-      ${nextC.length ? `<div class="subj">${nextC.map(cItem).join("")}</div>` : `<p class="muted small">Nenhum conteúdo pendente na semana atual.</p>`}</div>
+    <div class="card"><div class="card-h"><h2>Próximos passos</h2><p>${nextJ ? "todos os concursos" : cw ? esc(cw.nome) : ""}</p></div>
+      ${nextJ && nextJ.length ? `<div class="subj">${nextJ.join("")}</div>` : nextC.length ? `<div class="subj">${nextC.map(cItem).join("")}</div>` : `<p class="muted small">Nenhum conteúdo pendente na semana atual.</p>`}</div>
     <div class="card"><div class="card-h"><h2>Revisões de hoje</h2><div class="row" style="gap:8px">${revToday.length ? `<span class="chip pink">${revToday.length}</span>` : ""}<button class="btn sm ghost" data-go="revisoes">Ver todas</button></div></div>
       ${revToday.length ? `<div class="list scroll-box">${revToday.map(r => revItem(r)).join("")}</div>` : `<p class="muted small">Nada para revisar hoje.</p>`}</div>
   </div>`;
@@ -1825,8 +1836,31 @@ function vCrono() {
 }
 
 /* ---------- Semanas ---------- */
-let wGroup = "dia";
+let wGroup = "dia", selCal = "";
+const juntosSeg = () => podeJuntar() ? `<div class="seg" role="group" aria-label="Quais concursos mostrar"><button data-act="juntos" data-v="1" aria-pressed="${juntos()}">Todos juntos</button><button data-act="juntos" data-v="0" aria-pressed="${!juntos()}">Só ${esc(nomeCurto(concurso()))}</button></div>` : "";
+// semana de segunda a domingo com os conteúdos de todos os concursos em andamento
+function vSemanasJuntas(seg, aberto) {
+  const cs = contents().filter(c => c.prevista).sort((a, b) => a.prevista.localeCompare(b.prevista)), t = TODAY(); // empate mantém a ordem do plano
+  const soma = l => l.reduce((a, s) => a + sessionMin(s), 0), feitos = l => l.filter(c => c.status === "concluido").length;
+  const sems = [...new Set(cs.map(c => segDe(c.prevista)))].sort(), atual = sems.includes(segDe(t)) ? segDe(t) : sems.find(x => x > t) || sems[sems.length - 1];
+  if (!sems.length) return `<div class="page-h"><div><span class="eyebrow">Semanas de estudo</span></div>${seg}</div><div class="card"><p class="muted">Nenhum conteúdo com data nos concursos em andamento.</p></div>`;
+  if (!sems.includes(selCal)) selCal = atual;
+  const i = sems.indexOf(selCal), fim = addDays(selCal, 6), da = cs.filter(c => segDe(c.prevista) === selCal), ss = sessions(), min = soma(ss.filter(s => s.data >= selCal && s.data <= fim)), plan = da.reduce((a, c) => a + (+c.planejadoMin || 0), 0), pct = feitos(da) / da.length * 100;
+  const tabs = `<div class="wtabs" role="tablist">${sems.map((x, n) => { const l = cs.filter(c => segDe(c.prevista) === x); return `<button class="wtab ${x === atual ? "now" : ""}" role="tab" aria-selected="${x === selCal}" data-act="sel-cal" data-v="${x}"><b>Semana ${n + 1}</b><small>${fmtD(x)}–${fmtD(addDays(x, 6))}</small>${bar(feitos(l) / l.length * 100)}</button>`; }).join("")}</div>`;
+  const conc = [...ativosIds()].map(id => ({ c: S.docs.get(id) || concurso(id), l: da.filter(c => concsDe(c).includes(id)) })).filter(x => x.l.length);
+  const grupos = new Map(); da.forEach(c => { const k = wGroup === "dia" ? c.prevista : c.disciplina || "Sem disciplina"; (grupos.get(k) || grupos.set(k, []).get(k)).push(c); });
+  const tit = (k, l) => { if (wGroup !== "dia") return esc(k); const p = l.reduce((a, c) => a + (+c.planejadoMin || 0), 0), f = soma(ss.filter(s => s.data === k)), cp = x => `<span class="chip ${x[1]}" style="text-transform:none;letter-spacing:0">${x[0]}</span>`; return `${WEEKDAYS[new Date(k + "T12:00:00").getDay()]} ${fmtD(k)}${k === t ? " " + cp(["<i></i>hoje", "ok"]) : ""}${p ? " " + cp([hm(p) + " previstas", ""]) : ""}${f ? " " + cp([hm(f) + " estudadas", "pink"]) : ""}`; };
+  return `<div class="page-h"><div><span class="eyebrow">Semanas de estudo</span></div>${seg}</div>${tabs}
+    <div class="card" style="display:flex;flex-direction:column;gap:14px"><div class="card-h" style="margin:0"><div><span class="eyebrow">Semana ${i + 1} de ${sems.length} · todos os concursos em andamento</span><h1>${fmtD(selCal)} a ${fmtD(fim)}</h1><p>${hm(min)} estudadas de ${hm(plan)} previstas</p></div>
+      <div class="row">${i ? `<button class="btn sm ghost" data-act="sel-cal" data-v="${sems[i - 1]}">‹ Anterior</button>` : ""}${sems[i + 1] ? `<button class="btn sm ghost" data-act="sel-cal" data-v="${sems[i + 1]}">Próxima ›</button>` : ""}</div></div>
+      <div class="row"><div style="flex:1;min-width:160px">${bar(pct)}</div><b class="num">${Math.round(pct)}%</b><span class="muted small">${feitos(da)} de ${da.length} concluídos</span></div>
+      <div class="row" style="gap:6px">${conc.map(x => `<span class="chip">${esc(nomeCurto(x.c))} ${feitos(x.l)}/${x.l.length}</span>`).join("")}</div></div>
+    <div class="card"><div class="card-h"><h2>Conteúdos programados</h2><div class="seg" role="group" aria-label="Agrupar"><button data-act="wgroup" data-g="dia" aria-pressed="${wGroup === "dia"}">Por dia</button><button data-act="wgroup" data-g="disc" aria-pressed="${wGroup === "disc"}">Por disciplina</button></div></div>
+      ${[...grupos].map(([k, l]) => `<div class="subj"><div class="subj-h"><span class="dot"></span>${tit(k, l)}<span class="muted" style="font-weight:500">· ${feitos(l)}/${l.length}</span></div>${l.map(cItem).join("")}</div>`).join("")}</div>
+    <p class="muted small">Para preencher o fechamento da semana ou criar conteúdos, escolha “Só ${esc(nomeCurto(aberto))}” no topo.</p>`;
+}
 function vSemanas() {
+  if (juntos()) { const seg = juntosSeg(), aberto = concurso(); return comConcurso(ATIVOS, () => vSemanasJuntas(seg, aberto)); }
   const ws = weeks();
   if (!ws.length) return `<div class="page-h"><div><span class="eyebrow">Semanas de estudo</span><h1>Semanas</h1></div></div><div class="card">${empty("weeks", "Nenhuma semana cadastrada", "Cada semana do seu plano terá uma página própria com conteúdos, horas, questões, erros e fechamento.", `<button class="btn primary" data-act="new-week">Criar semana</button>`)}</div>`;
   if (!selWeek || !get(selWeek)) selWeek = (currentWeek() || ws[0]).id;
@@ -1860,7 +1894,7 @@ function vSemanas() {
   </div>`;
   const errs = `<div class="card"><div class="card-h"><h2>Principais erros</h2><div class="row" style="gap:8px">${st.errs.length ? `<span class="chip bad">${st.errs.length}</span>` : ""}<button class="btn sm ghost" data-act="new-error" data-week="${w.id}">${ic("plus")}Registrar erro</button></div></div>
     ${st.errs.length ? `<div class="list scroll-box">${st.errs.map(errItem).join("")}</div>` : `<p class="muted small">Nenhum erro ligado aos conteúdos desta semana.</p>`}</div>`;
-  return `<div class="page-h"><div><span class="eyebrow">Semanas de estudo</span></div></div>` + tabs + head + list + reg + errs + closingSection(w);
+  return `<div class="page-h"><div><span class="eyebrow">Semanas de estudo</span></div>${juntosSeg()}</div>` + tabs + head + list + reg + errs + closingSection(w);
 }
 
 /* ---------- Fechamento ---------- */
@@ -1977,7 +2011,8 @@ function vErros() {
     <div class="filters"><select id="efDisc">${opts(disciplinas(), ef.disc, "Todas as disciplinas")}</select><select id="efStatus">${opts(Object.entries(ESTATUS).map(([k, v]) => [k, v[0]]), ef.status, "Todos os status")}</select><input id="efQ" placeholder="Buscar assunto" value="${esc(ef.q)}"><input type="date" id="efDe" value="${ef.de}" aria-label="De"><input type="date" id="efAte" value="${ef.ate}" aria-label="Até"></div>
     <div class="list">${list.map(errItem).join("") || `<div class="card"><p class="muted">Nenhum erro com esses filtros.</p></div>`}</div>`;
 }
-function errorForm(e = {}, ctx = {}) {
+function errorForm(e = {}, ctx = {}) { return noEscopo(() => errorFormNo(e, ctx)); }
+function errorFormNo(e = {}, ctx = {}) {
   const isNew = !e.id;
   const c = e.contentId ? get(e.contentId) : ctx.contentId ? get(ctx.contentId) : null;
   const cOpts = contents().map(x => [x.id, (x.disciplina ? x.disciplina + " · " : "") + x.assunto]);
@@ -2151,7 +2186,8 @@ function vRevisoes() {
 }
 // pre.id = editar uma revisão existente (qualquer status); sem id = nova revisão
 const CORIG = ["conteudo", "marcado", "manual"]; // origens em que origemId aponta para um conteúdo
-function reviewForm(pre = {}) {
+function reviewForm(pre = {}) { return noEscopo(() => reviewFormNo(pre)); }
+function reviewFormNo(pre = {}) {
   const ed = !!pre.id;
   const cOpts = contents().map(x => [x.id, (x.disciplina ? x.disciplina + " · " : "") + x.assunto]);
   const ints = settings().intervalos.split(/[,; ]+/).map(Number).filter(n => n > 0);
@@ -2417,7 +2453,8 @@ function vHoras() {
       ${day.length ? `<div class="tbl-wrap"><table><thead><tr><th>Horário</th><th>Assunto</th><th class="n">Pausas</th><th class="n">Líquido</th><th></th></tr></thead><tbody>${day.map(s => { const c = get(s.contentId); return `<tr><td class="num">${s.inicio && s.fim ? s.inicio + "–" + s.fim : "manual"}${s.almoco ? ' <span class="chip">almoço</span>' : ""}</td><td>${esc(c ? c.assunto : s.disciplina || "—")}</td><td class="n">${s.pausasMin || 0}m</td><td class="n"><b>${hm(sessionMin(s))}</b></td><td><button class="icon-btn" data-act="edit-session" data-id="${s.id}" aria-label="Editar">${ic("edit")}</button></td></tr>`; }).join("")}</tbody></table></div>` : `<p class="muted small">Nenhum bloco neste dia. Registre início e término do estudo.</p>`}</div>
     <div class="card"><div class="card-h"><h2>Últimos 7 dias</h2><p>traço = meta do dia · barras claras = fim de semana</p></div>${barChart(last7.map(fmtD), last7.map(d => sessions().filter(s => s.data === d).reduce((a, s) => a + sessionMin(s), 0) / 60), { fmt: v => (Math.round(v * 10) / 10) + "h", target: last7.map(d => metaDoDia(d) / 60), alt: last7.map(isFds) })}</div></div>`}`;
 }
-function sessionForm(s = {}, ctx = {}) {
+function sessionForm(s = {}, ctx = {}) { return noEscopo(() => sessionFormNo(s, ctx)); }
+function sessionFormNo(s = {}, ctx = {}) {
   const isNew = !s.id;
   const cOpts = contents().map(x => [x.id, (x.disciplina ? x.disciplina + " · " : "") + x.assunto]);
   const st = settings();
@@ -2613,7 +2650,7 @@ async function timerSave(t, troca) {
 }
 function timerForm(troca, ctx = {}) {
   const old = troca ? timer() : null, c0 = get(ctx.contentId), cw = currentWeek();
-  const ds = disciplinas(), d0 = c0 ? c0.disciplina : "";
+  const ds = noEscopo(disciplinas), d0 = c0 ? c0.disciplina : "";
   const wIdx = Object.fromEntries(weeks().map((w, i) => [w.id, i]));
   openDrawer(old ? "Trocar matéria" : "Iniciar estudo", `<form class="form" id="tmForm">
     ${old ? `<div class="full banner"><span>O bloco de <b>${esc(old.disciplina || "estudo")}</b> (${hm(tLiq(old) / 60000)}) é salvo agora e o timer recomeça do zero na matéria escolhida.</span></div>` : ""}
@@ -2623,10 +2660,10 @@ function timerForm(troca, ctx = {}) {
     `<button class="btn ghost" id="tmCancel">Cancelar</button><button class="btn primary" id="tmGo">${ic(old ? "swap" : "play")}${old ? "Trocar e continuar" : "Iniciar"}</button>`);
   const fill = () => {
     const d = $("#tm-d").value; $("#tm-ow").hidden = d !== "__outra";
-    const cs = d && d !== "__outra" ? contents().filter(c => c.disciplina === d) : [];
-    const k = c => cw && c.weekId === cw.id ? -1 : (wIdx[c.weekId] ?? 999);
+    const cs = d && d !== "__outra" ? noEscopo(contents).filter(c => c.disciplina === d) : [];
+    const jt = juntos(), hj = TODAY(), k = c => jt ? (c.prevista === hj ? 0 : c.status === "concluido" ? 3e8 : (c.prevista || "2999-01-01") > hj ? 1e8 + +c.prevista.replace(/-/g, "") % 1e8 : 2e8) : cw && c.weekId === cw.id ? -1 : (wIdx[c.weekId] ?? 999);
     cs.sort((a, b) => k(a) - k(b));
-    $("#tm-c").innerHTML = opts(cs.map(c => [c.id, (get(c.weekId) ? get(c.weekId).nome + " · " : "") + c.assunto]), c0 && c0.disciplina === d ? c0.id : "", "Sem conteúdo específico");
+    $("#tm-c").innerHTML = opts(cs.map(c => [c.id, (jt ? (c.prevista ? fmtD(c.prevista) + " · " : "") : get(c.weekId) ? get(c.weekId).nome + " · " : "") + c.assunto]), c0 && c0.disciplina === d ? c0.id : "", "Sem conteúdo específico");
     $("#tm-cw").hidden = !cs.length;
   };
   $("#tm-d").onchange = fill; fill();
@@ -3101,7 +3138,12 @@ async function syncContentReview(before, c, opt) {
   if (before.revisar && r && r.origem === "marcado" && (r.status || "pendente") === "pendente") { await del(r.id); return "revisão removida"; }
   return "";
 }
+// o conteúdo abre com as semanas do concurso dele, mesmo quando outro está aberto
 function contentForm(c = {}, ctx = {}) {
+  const l = c.id ? concsDe(c) : [concAtual()], d = l.includes(concAtual()) ? concAtual() : l[0];
+  return comConcurso(d, () => contentFormNo(c.id ? get(c.id) || c : c, ctx));
+}
+function contentFormNo(c = {}, ctx = {}) {
   const isNew = !c.id;
   const ws = weeks();
   if (!ws.length) { toast("Crie uma semana primeiro"); weekForm(); return; }
@@ -3626,6 +3668,8 @@ document.addEventListener("click", async e => {
     case "new-content": contentForm({}, { week: a.dataset.week }); break;
     case "new-week": weekForm(); break;
     case "edit-week": weekForm(get(id)); break;
+    case "sel-cal": selCal = a.dataset.v; render(); break;
+    case "juntos": verJuntos = a.dataset.v === "1"; try { localStorage.setItem("central-estudos-juntos", a.dataset.v); } catch (er) { } render(); break;
     case "sel-week": selWeek = id; render(); break;
     case "view": VIEW[a.dataset.k] = a.dataset.v; try { localStorage.setItem("central-estudos-visao-" + a.dataset.k, a.dataset.v); } catch (er) { } render(); break;
     case "kmove": kMove(a.dataset.kkind, id, a.dataset.to); break;
