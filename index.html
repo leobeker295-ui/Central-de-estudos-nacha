@@ -2390,7 +2390,7 @@ const somaTudo = () => escopo === "todos" && multi();
 const escopoSeg = () => multi() ? `<div class="seg" role="group" aria-label="Quais concursos somar"><button data-act="escopo" data-v="este" aria-pressed="${!somaTudo()}">Este concurso</button><button data-act="escopo" data-v="todos" aria-pressed="${somaTudo()}">Todos somados</button></div>` : "";
 const segDe = d => addDays(d, -((new Date(d + "T12:00:00").getDay() + 6) % 7));
 const NOTA_SOMA = `<p class="muted small">Conteúdo que cai em mais de um concurso conta em cada um deles, mas entra uma vez só no total. Por isso a soma das linhas pode passar do total.</p>`;
-const nomeCurto = c => c.nome.split(" · ")[0];
+const nomeCurto = c => c.nome.split(" · ")[0].replace(/^Prefeitura (Municipal )?d[aeo] /, "");
 const PERIODOS = [["tudo", "Todo o período"], ["semana", "Esta semana"], ["mes", "Este mês"], ["30", "Últimos 30 dias"]];
 function noPeriodo() { const t = TODAY(), de = { tudo: "", semana: segDe(t), mes: t.slice(0, 8) + "01", 30: addDays(t, -29) }[hPer] || ""; return s => !de || (s.data >= de && s.data <= t); }
 function vHorasTodos() {
