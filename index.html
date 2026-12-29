@@ -1381,7 +1381,7 @@ const VIEWS = [
 // abas agrupadas em módulos no menu (computador e "Mais" do celular)
 const MENU = [[null, ["visao", "todos"]], ["Planejamento", ["crono", "semanas", "lembretes"]], ["Prática", ["erros", "simulados", "revisoes"]], ["Materiais", ["biblioteca", "mapas"]], ["Acompanhamento", ["desempenho", "horas", "fechamentos"]]];
 const navGroups = () => MENU.map(([t, ks]) => (t ? `<div class="nav-g">${t}</div>` : "") + navHTML(ks.filter(k => k !== "todos" || (S.ready && multi())).map(k => VIEWS.find(v => v[0] === k)))).join("");
-let route = "visao", selWeek = null;
+let route = "semanas", selWeek = null;
 try { const h = location.hash.slice(1); if (VIEWS.some(v => v[0] === h) || h === "conta") route = h; } catch (e) { }
 function go(r, opt) { route = r; if (opt && opt.week) { selWeek = opt.week; const w = S.docs.get(opt.week); if (w && w.inicio) selCal = segDe(w.inicio === TODAY() || !(w.inicio <= TODAY() && TODAY() <= w.fim) ? w.inicio : TODAY()); } closeDrawer(); render(); window.scrollTo(0, 0); }
 function navHTML(list) {
